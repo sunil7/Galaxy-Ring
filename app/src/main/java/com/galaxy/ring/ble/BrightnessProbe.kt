@@ -18,16 +18,24 @@ object BrightnessProbe {
     const val SHAPE_LEVEL_ONLY = 0
     const val SHAPE_ON_PLUS_LEVEL = 1
 
+    val KNOWN_BAD_KEYS: Set<Int> = setOf(0x0208)
+
     data class Candidate(val key: Int, val shape: Int)
+
+    fun isKnownBadKey(key: Int): Boolean = key in KNOWN_BAD_KEYS
 
     fun candidates(): List<Candidate> = CANDIDATE_KEYS.flatMap { key ->
         listOf(Candidate(key, SHAPE_LEVEL_ONLY), Candidate(key, SHAPE_ON_PLUS_LEVEL))
     }
 
-    /** The cached working candidate is tried first, then the rest in probe order. */
+    /**
+     * The cached working candidate is tried first, then the rest in probe order.
+     * Any cached key matching [KNOWN_BAD_KEYS] (such as 0x0208, which only ever returns ACK-empty)
+     * is ignored so reconnect does not keep sending the wrong key.
+     */
     fun orderedCandidates(cachedKey: Int?, cachedShape: Int?): List<Candidate> {
         val all = candidates()
-        if (cachedKey == null || cachedShape == null) return all
+        if (cachedKey == null || cachedShape == null || isKnownBadKey(cachedKey)) return all
         val cached = Candidate(cachedKey, cachedShape)
         return listOf(cached) + all.filter { it != cached }
     }
@@ -50,6 +58,20 @@ object BrightnessProbe {
 
     /** True when an incoming frame carries the key that was just probed (an answer from the ring). */
     fun isResponseFor(frame: Protocol.Frame, candidate: Candidate): Boolean = frame.key == candidate.key
+
+    /**
+     * Checks if a frame carries a strong confirmation for the brightness candidate:
+     * - Must match candidate key and not be a known-bad key.
+     * - Ring ACK (flag 0x11) with empty/minimal data is NOT sufficient to cache or confirm a key.
+     * - Requires a stronger signal: non-empty status payload or explicit success byte (data.isNotEmpty()).
+     */
+    fun isConfirmedResponse(frame: Protocol.Frame, candidate: Candidate): Boolean {
+        if (frame.key != candidate.key) return false
+        if (isKnownBadKey(frame.key)) return false
+        if (frame.flag == Protocol.FLAG_ACK && frame.data.isEmpty()) return false
+        if (frame.data.isEmpty()) return false
+        return true
+    }
 
     /** Text for AppLog TX lines. */
     fun describe(candidate: Candidate, brightness: ScreenBrightness): String {

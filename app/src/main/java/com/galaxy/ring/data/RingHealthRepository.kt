@@ -97,9 +97,17 @@ class RingHealthRepository(private val context: Context) {
 
     // Cached confirmed key for ring display toggle
     var displayCommandKey: Int?
-        get() = if (prefs.contains("display_command_key")) prefs.getInt("display_command_key", -1).takeIf { it != -1 } else null
+        get() {
+            if (!prefs.contains("display_command_key")) return null
+            val k = prefs.getInt("display_command_key", -1).takeIf { it != -1 }
+            if (k == 0x0208) {
+                prefs.edit().remove("display_command_key").apply()
+                return null
+            }
+            return k
+        }
         set(value) {
-            if (value != null) prefs.edit().putInt("display_command_key", value).apply()
+            if (value != null && value != 0x0208) prefs.edit().putInt("display_command_key", value).apply()
             else prefs.edit().remove("display_command_key").apply()
         }
 

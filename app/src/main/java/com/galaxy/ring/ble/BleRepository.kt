@@ -500,11 +500,17 @@ class BleRepository(
                 _connectionState.value = ConnectionState.Ready(device, rxTotal)
                 AppLog.i(tagBle, "Galaxy Ring marked READY. Total RX frames since connect: $rxTotal")
 
-                // Re-apply brightness setting after each successful init
+                // Re-apply brightness setting after each successful init ONLY if command is confirmed
                 scope.launch {
                     delay(300)
                     val settings = MonitoringSettings(context)
-                    setScreenBrightness(settings.screenBrightness)
+                    val confirmedKey = settings.brightnessKey
+                    if (confirmedKey != null) {
+                        AppLog.i(tagBle, "Re-applying confirmed screen brightness ${settings.screenBrightness.label} on READY (key=0x${"%04X".format(confirmedKey)})")
+                        setScreenBrightness(settings.screenBrightness)
+                    } else {
+                        AppLog.d(tagBle, "Skipping auto-apply brightness on READY: brightness command is unconfirmed. Will not probe or auto-force Off.")
+                    }
                 }
 
                 // Automatically trigger sync once after init reaches Ready (debounced 30s)
@@ -1155,6 +1161,12 @@ class BleRepository(
             AppLog.i(tagBle, "Screen brightness preference set to ${brightness.label} (ring not currently Ready; will apply upon connect)")
             return true
         }
+
+        // Clear any stale/known-bad key before probing
+        if (settings.brightnessKey == 0x0208) {
+            settings.clearBrightnessCache()
+        }
+
         val confirmedCandidate = bleManager.sendBrightnessCommand(
             gatt,
             brightness,
@@ -1168,7 +1180,12 @@ class BleRepository(
             AppLog.i(tagBle, "Screen brightness set to ${brightness.label} (confirmed key=0x${"%04X".format(confirmedCandidate.key)}, shape=${confirmedCandidate.shape})")
             true
         } else {
-            AppLog.w(tagBle, "no RX for any brightness candidate")
+            // Clear any cached key that failed to produce a confirmed response
+            if (settings.brightnessKey != null) {
+                AppLog.w(tagBle, "Clearing cached brightnessKey 0x${"%04X".format(settings.brightnessKey!!)} as display change was unconfirmed")
+                settings.clearBrightnessCache()
+            }
+            AppLog.w(tagBle, "Screen brightness display change is unconfirmed (ring returned only ACK-empty or no response)")
             false
         }
     }

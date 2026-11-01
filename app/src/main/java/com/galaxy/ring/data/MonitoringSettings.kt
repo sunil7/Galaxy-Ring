@@ -94,22 +94,48 @@ class MonitoringSettings(context: Context) {
 
     // ---- Screen brightness (selected level + cached working key/payload shape from probing) ----
 
+    fun clearBrightnessCache() {
+        prefs.edit().remove("brightness_key").remove("brightness_shape").apply()
+    }
+
     var screenBrightness: ScreenBrightness
         get() = ScreenBrightness.fromLevel(prefs.getInt("screen_brightness_level", ScreenBrightness.STRONG.level))
         set(value) = prefs.edit().putInt("screen_brightness_level", value.level).apply()
 
     var brightnessKey: Int?
-        get() = if (prefs.contains("brightness_key")) prefs.getInt("brightness_key", -1).takeIf { it != -1 } else null
+        get() {
+            if (!prefs.contains("brightness_key")) return null
+            val key = prefs.getInt("brightness_key", -1).takeIf { it != -1 }
+            if (key == 0x0208) {
+                clearBrightnessCache()
+                return null
+            }
+            return key
+        }
         set(value) {
-            if (value != null) prefs.edit().putInt("brightness_key", value).apply()
-            else prefs.edit().remove("brightness_key").apply()
+            if (value != null && value != 0x0208) {
+                prefs.edit().putInt("brightness_key", value).apply()
+            } else {
+                clearBrightnessCache()
+            }
         }
 
     var brightnessShape: Int?
-        get() = if (prefs.contains("brightness_shape")) prefs.getInt("brightness_shape", -1).takeIf { it != -1 } else null
+        get() {
+            if (brightnessKey == null) {
+                if (prefs.contains("brightness_shape")) {
+                    prefs.edit().remove("brightness_shape").apply()
+                }
+                return null
+            }
+            return if (prefs.contains("brightness_shape")) prefs.getInt("brightness_shape", -1).takeIf { it != -1 } else null
+        }
         set(value) {
-            if (value != null) prefs.edit().putInt("brightness_shape", value).apply()
-            else prefs.edit().remove("brightness_shape").apply()
+            if (value != null && brightnessKey != null) {
+                prefs.edit().putInt("brightness_shape", value).apply()
+            } else {
+                prefs.edit().remove("brightness_shape").apply()
+            }
         }
 
     // ---- Distance Unit (km vs mi) ----

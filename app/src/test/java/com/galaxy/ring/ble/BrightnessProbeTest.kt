@@ -3,6 +3,7 @@ package com.galaxy.ring.ble
 import com.galaxy.ring.data.ScreenBrightness
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,44 @@ class BrightnessProbeTest {
         assertEquals(10, ordered.size)
         assertEquals(10, ordered.toSet().size)
         assertEquals(BrightnessProbe.candidates(), BrightnessProbe.orderedCandidates(null, null))
+    }
+
+    @Test
+    fun cachedCandidateIgnoresKnownBad0x0208() {
+        val ordered = BrightnessProbe.orderedCandidates(0x0208, BrightnessProbe.SHAPE_LEVEL_ONLY)
+        // 0x0208 is known-bad and must NOT be promoted to first position; 0x0285 remains first
+        assertEquals(0x0285, ordered.first().key)
+        assertEquals(BrightnessProbe.candidates(), ordered)
+    }
+
+    @Test
+    fun ackOnlyResponseIsNotConfirmed() {
+        val candidate = BrightnessProbe.Candidate(0x0208, BrightnessProbe.SHAPE_LEVEL_ONLY)
+        // Ring ACK with flag 0x11 and empty data (e.g. "02 08 00")
+        val ackFrame = Protocol.Frame(
+            flag = Protocol.FLAG_ACK,
+            key = 0x0208,
+            keyFlag = Protocol.KEY_FLAG_WRITE,
+            data = byteArrayOf(),
+            fullPayload = byteArrayOf(0x02, 0x08, 0x00),
+            crcOk = true
+        )
+        assertFalse(BrightnessProbe.isConfirmedResponse(ackFrame, candidate))
+    }
+
+    @Test
+    fun strongerSignalResponseIsConfirmed() {
+        val candidate = BrightnessProbe.Candidate(0x0285, BrightnessProbe.SHAPE_LEVEL_ONLY)
+        // Frame with matching key and non-empty status payload
+        val statusFrame = Protocol.Frame(
+            flag = Protocol.FLAG_COMMAND,
+            key = 0x0285,
+            keyFlag = Protocol.KEY_FLAG_WRITE,
+            data = byteArrayOf(0x01),
+            fullPayload = byteArrayOf(0x02, 0x85.toByte(), 0x00, 0x01),
+            crcOk = true
+        )
+        assertTrue(BrightnessProbe.isConfirmedResponse(statusFrame, candidate))
     }
 
     @Test

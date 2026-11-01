@@ -941,28 +941,31 @@ class GalaxyRingBLEManager(
     ): Pair<Boolean, Int?> {
         AppLog.i(tag, "sendDisplayCommand: enabled=$enabled, cachedKey=0x${cachedKey?.let { "%04X".format(it) } ?: "none"}")
 
-        // 1. If cachedKey is present and in candidate list, try it first
-        if (cachedKey != null && cachedKey in Protocol.DISPLAY_CANDIDATE_KEYS) {
+        // 1. If cachedKey is present and in candidate list, try it first (skipping known-bad 0x0208)
+        if (cachedKey != null && cachedKey in Protocol.DISPLAY_CANDIDATE_KEYS && cachedKey != 0x0208) {
             val frame = Protocol.buildDisplayCommand(cachedKey, enabled)
             val reply = executeCommand(gatt, frame, cachedKey, timeoutMs = 2500L, maxRetries = 1)
-            if (reply != null) {
+            if (reply != null && reply.key == cachedKey && reply.data.isNotEmpty()) {
                 val hex = reply.fullPayload.joinToString(" ") { "%02X".format(it) }
                 AppLog.i(tag, "Display command SUCCESS using cached key 0x${"%04X".format(cachedKey)}: RX $hex")
                 return Pair(true, cachedKey)
             }
-            AppLog.w(tag, "Cached display key 0x${"%04X".format(cachedKey)} timed out. Falling back to probe candidate keys...")
+            AppLog.w(tag, "Cached display key 0x${"%04X".format(cachedKey)} unconfirmed or timed out. Falling back to probe candidate keys...")
         }
 
         // 2. Probe candidate keys in order
         for (candidateKey in Protocol.DISPLAY_CANDIDATE_KEYS) {
-            if (candidateKey == cachedKey) continue // already tried above
+            if (candidateKey == cachedKey || candidateKey == 0x0208) continue // already tried above or known-bad
             val frame = Protocol.buildDisplayCommand(candidateKey, enabled)
             AppLog.i(tag, "Probing display command with key 0x${"%04X".format(candidateKey)} (enabled=$enabled)...")
             val reply = executeCommand(gatt, frame, candidateKey, timeoutMs = 2500L, maxRetries = 1)
-            if (reply != null) {
+            if (reply != null && reply.key == candidateKey && reply.data.isNotEmpty()) {
                 val hex = reply.fullPayload.joinToString(" ") { "%02X".format(it) }
                 AppLog.i(tag, "Display command PROBE SUCCESS on key 0x${"%04X".format(candidateKey)}! RX: $hex")
                 return Pair(true, candidateKey)
+            } else if (reply != null && reply.key == candidateKey) {
+                val hex = reply.fullPayload.joinToString(" ") { "%02X".format(it) }
+                AppLog.w(tag, "Display command RX key 0x${"%04X".format(candidateKey)} returned ACK-only ($hex); unconfirmed")
             }
         }
 
@@ -972,11 +975,11 @@ class GalaxyRingBLEManager(
 
     /**
      * Executes the ordered probe for ring screen brightness (Off | Dim | Soft | Strong):
-     * Tries cachedKey/cachedShape first if present, then probes candidate keys/shapes.
+     * Tries cachedKey/cachedShape first if present (skipping known-bad 0x0208), then probes candidate keys/shapes.
      * Logs each candidate TX with BrightnessProbe.describe(...)
-     * Stops on first matching RX where BrightnessProbe.isResponseFor(reply, candidate).
-     * If nothing answers, logs "no RX for any brightness candidate".
-     * Returns the confirmed Candidate, or null if no candidate answered.
+     * Only accepts replies with a stronger signal (non-empty status payload or explicit success byte).
+     * Ring ACK (flag 0x11) with empty/minimal data is treated as NOT sufficient to cache a brightness key.
+     * Returns the confirmed Candidate, or null if no candidate confirmed display change.
      */
     suspend fun sendBrightnessCommand(
         gatt: BluetoothGatt,
@@ -985,17 +988,27 @@ class GalaxyRingBLEManager(
         cachedShape: Int?
     ): BrightnessProbe.Candidate? {
         val candidates = BrightnessProbe.orderedCandidates(cachedKey, cachedShape)
+        var sawAckOnly = false
         for (candidate in candidates) {
             AppLog.i(tag, BrightnessProbe.describe(candidate, brightness))
             val cmd = BrightnessProbe.buildCommand(candidate, brightness)
             val reply = executeCommand(gatt, cmd, candidate.key, timeoutMs = 2500L, maxRetries = 1)
-            if (reply != null && BrightnessProbe.isResponseFor(reply, candidate)) {
+            if (reply != null && reply.key == candidate.key) {
                 val hex = reply.fullPayload.joinToString(" ") { "%02X".format(it) }
-                AppLog.i(tag, "Brightness probe RX key=0x${"%04X".format(candidate.key)} shape=${candidate.shape}: $hex")
-                return candidate
+                if (BrightnessProbe.isConfirmedResponse(reply, candidate)) {
+                    AppLog.i(tag, "Brightness probe CONFIRMED on key 0x${"%04X".format(candidate.key)} shape=${candidate.shape}: RX $hex")
+                    return candidate
+                } else {
+                    sawAckOnly = true
+                    AppLog.w(tag, "Brightness probe RX key=0x${"%04X".format(candidate.key)} shape=${candidate.shape} returned ACK-only ($hex); display change unconfirmed")
+                }
             }
         }
-        AppLog.w(tag, "no RX for any brightness candidate")
+        if (sawAckOnly) {
+            AppLog.w(tag, "Brightness probe completed: ring answered with ACK-only, display change is unconfirmed")
+        } else {
+            AppLog.w(tag, "no RX for any brightness candidate")
+        }
         return null
     }
 
