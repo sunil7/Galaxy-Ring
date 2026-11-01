@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.galaxy.ring.debug.AppLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -338,6 +339,13 @@ class RingHealthRepository(private val context: Context) {
 
     suspend fun saveDailySteps(steps: Long, calories: Int, distanceMeters: Double, timestamp: Long = System.currentTimeMillis()) {
         val dateStr = dateFormat.format(Date(timestamp))
+        if (steps <= 0L) {
+            val existing = stepsDao.getStepsForDate(dateStr).firstOrNull()
+            if (existing != null && existing.steps > 0L) {
+                AppLog.w(tag, "Preserving existing positive daily steps (${existing.steps}) for $dateStr; ignoring incoming steps=0")
+                return
+            }
+        }
         val entity = DailyStepsEntity(
             date = dateStr,
             timestamp = timestamp,

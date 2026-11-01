@@ -4,6 +4,7 @@ import com.galaxy.ring.data.PacePhase
 import com.galaxy.ring.data.SleepPageStore
 import com.galaxy.ring.data.SleepStage
 import com.galaxy.ring.data.SportHrPoint
+import com.galaxy.ring.data.StepData
 import com.galaxy.ring.data.WorkoutRecordParser
 import com.galaxy.ring.data.WorkoutSession
 import com.galaxy.ring.data.toEntity
@@ -814,5 +815,156 @@ class ProtocolTest {
         assertEquals(2, restored.hrPoints.size)
         assertEquals(135, restored.hrPoints[1].bpm)
         assertEquals(original.rawPayloadHex, restored.rawPayloadHex)
+    }
+
+    @Test
+    fun testParseStepsFrameRichMultiBucketOffset15() {
+        // Year: 26, Month: 10, Day: 31
+        // Offset 3..14: direct totals are 0
+        // Offset 15..62: 24 2-byte BE hourly buckets
+        // Hour 9: 50 steps (0x00, 0x32)
+        // Hour 14: 101 steps (0x00, 0x65)
+        // Total bucket sum: 151 steps
+        val data = ByteArray(63) { 0 }
+        data[0] = 26
+        data[1] = 10
+        data[2] = 31
+        data[15 + 18] = 0x00
+        data[15 + 19] = 50
+        data[15 + 28] = 0x00
+        data[15 + 29] = 101
+
+        val frame = Protocol.Frame(
+            flag = Protocol.FLAG_PUSH,
+            key = Protocol.KEY_STEPS_PUSH,
+            keyFlag = 0x10,
+            data = data,
+            fullPayload = byteArrayOf(0x05, 0x1A, 0x10) + data,
+            crcOk = true
+        )
+
+        val steps = Protocol.parseStepsFrame(frame)
+        assertNotNull(steps)
+        assertEquals(151L, steps?.totalSteps)
+        assertTrue((steps?.caloriesKcal ?: 0) > 0)
+        assertTrue((steps?.distanceMeters ?: 0.0) > 0.0)
+    }
+
+    @Test
+    fun testParseStepsFrameRichMultiBucketOffset3() {
+        // Date prefix followed directly by 24 2-byte BE hourly buckets (51 bytes total)
+        // Offset 3: Hour 0 is 0
+        // Hour 8: 70 steps (0x00, 0x46)
+        // Hour 12: 81 steps (0x00, 0x51)
+        // Total = 151
+        val data = ByteArray(51) { 0 }
+        data[0] = 26
+        data[1] = 10
+        data[2] = 31
+        data[3 + 16] = 0x00
+        data[3 + 17] = 70
+        data[3 + 24] = 0x00
+        data[3 + 25] = 81
+
+        val frame = Protocol.Frame(
+            flag = Protocol.FLAG_PUSH,
+            key = Protocol.KEY_STEPS_PUSH,
+            keyFlag = 0x10,
+            data = data,
+            fullPayload = byteArrayOf(0x05, 0x1A, 0x10) + data,
+            crcOk = true
+        )
+
+        val steps = Protocol.parseStepsFrame(frame)
+        assertNotNull(steps)
+        assertEquals(151L, steps?.totalSteps)
+    }
+
+    @Test
+    fun testParseStepsFrameDirectHeader() {
+        // 15-byte payload with direct total header: 151 steps, 6 cal, 113 m
+        val data = byteArrayOf(
+            26, 10, 31,
+            0x00, 0x00, 0x00, 151.toByte(),
+            0x00, 0x00, 0x00, 6,
+            0x00, 0x00, 0x00, 113
+        )
+
+        val frame = Protocol.Frame(
+            flag = Protocol.FLAG_PUSH,
+            key = Protocol.KEY_STEPS_PUSH,
+            keyFlag = 0x10,
+            data = data,
+            fullPayload = byteArrayOf(0x05, 0x1A, 0x10) + data,
+            crcOk = true
+        )
+
+        val steps = Protocol.parseStepsFrame(frame)
+        assertNotNull(steps)
+        assertEquals(151L, steps?.totalSteps)
+        assertEquals(6, steps?.caloriesKcal)
+        assertEquals(113.0, steps?.distanceMeters ?: 0.0, 0.1)
+    }
+
+    @Test
+    fun testParseStepsFrameAllZeroesReturnsZero() {
+        val data = ByteArray(15) { 0 }
+        data[0] = 26
+        data[1] = 10
+        data[2] = 31
+
+        val frame = Protocol.Frame(
+            flag = Protocol.FLAG_PUSH,
+            key = Protocol.KEY_STEPS_PUSH,
+            keyFlag = 0x10,
+            data = data,
+            fullPayload = byteArrayOf(0x05, 0x1A, 0x10) + data,
+            crcOk = true
+        )
+
+        val steps = Protocol.parseStepsFrame(frame)
+        assertNotNull(steps)
+        assertEquals(0L, steps?.totalSteps)
+    }
+
+    @Test
+    fun testSumStepBucketsHelper() {
+        val b2 = byteArrayOf(0x00, 50, 0x00, 101)
+        val sumBE = Protocol.sumStepBuckets(b2, 0, 2, isLE = false)
+        assertEquals(151L, sumBE)
+
+        val b2LE = byteArrayOf(50, 0x00, 101, 0x00)
+        val sumLE = Protocol.sumStepBuckets(b2LE, 0, 2, isLE = true)
+        assertEquals(151L, sumLE)
+
+        val bCorrupt = byteArrayOf(0x7F, 0xFF.toByte())
+        assertNull(Protocol.sumStepBuckets(bCorrupt, 0, 2, isLE = false))
+    }
+
+    @Test
+    fun testParseSleepFrameEmptyHeaderOnlyAck() {
+        // Live log fact 1: Sleep 0x0505 often returns ACK-only: payload "05 05 10" (0 data bytes).
+        // Must return null and never invent synthetic sleep sessions.
+        val emptyHeaderOnlyFrame = Protocol.Frame(
+            flag = Protocol.FLAG_ACK,
+            key = Protocol.KEY_SLEEP,
+            keyFlag = Protocol.KEY_FLAG_READ,
+            data = byteArrayOf(),
+            fullPayload = byteArrayOf(0x05, 0x05, 0x10),
+            crcOk = true
+        )
+        assertNull(Protocol.parseSleepFrame(emptyHeaderOnlyFrame))
+    }
+
+    @Test
+    fun testBuildSleepCommandWithDate() {
+        val cmd = Protocol.buildSleepCommandWithDate(2026, 10, 31)
+        val (frames, rem) = Protocol.parseFramesFromStream(cmd)
+        assertEquals(1, frames.size)
+        assertEquals(0, rem.size)
+        val f = frames[0]
+        assertEquals(Protocol.KEY_SLEEP, f.key)
+        assertEquals(Protocol.KEY_FLAG_READ, f.keyFlag)
+        assertArrayEquals(byteArrayOf(26, 10, 31), f.data)
     }
 }

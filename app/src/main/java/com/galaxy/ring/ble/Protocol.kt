@@ -445,6 +445,15 @@ object Protocol {
     // 0x0505 Sleep Query Variant E: keyFlag 0x10 + data 0x00 0x01
     fun buildSleepCommandE(): ByteArray = buildSleepCommand(KEY_FLAG_READ, byteArrayOf(0x00, 0x01))
 
+    /**
+     * 0x0505 Sleep Query with date: keyFlag 0x10 + [year % 100, month, day]
+     * e.g. for today: [26, 10, 31]
+     */
+    fun buildSleepCommandWithDate(year: Int, month: Int, day: Int): ByteArray {
+        val y = if (year >= 2000) year - 2000 else year
+        return buildSleepCommand(KEY_FLAG_READ, byteArrayOf(y.toByte(), month.toByte(), day.toByte()))
+    }
+
     // 0x0505 Sleep History Delete (keyFlag 0x30): signals ring that current page was imported so ring advances to next page
     fun buildSleepDeleteCommand(): ByteArray {
         return encodeFrame(
@@ -768,9 +777,67 @@ object Protocol {
     }
 
     /**
+     * Attempts to sum multi-bucket hourly step records.
+     * @param data payload byte array
+     * @param startOffset byte offset where buckets begin
+     * @param bucketSize size in bytes of each bucket (1, 2, or 4)
+     * @param isLE true for Little Endian, false for Big Endian
+     * @param maxPerBucket maximum plausible steps in a single hourly bucket (e.g. 20,000)
+     * @return sum of positive buckets if all buckets are valid and within plausible limits, or null
+     */
+    fun sumStepBuckets(
+        data: ByteArray,
+        startOffset: Int,
+        bucketSize: Int,
+        isLE: Boolean,
+        maxPerBucket: Long = 20000L
+    ): Long? {
+        if (startOffset + bucketSize > data.size) return null
+        var total = 0L
+        var nonZeroBuckets = 0
+        var offset = startOffset
+        while (offset + bucketSize <= data.size) {
+            val bucketVal = when (bucketSize) {
+                1 -> data[offset].toLong() and 0xFF
+                2 -> {
+                    val b0 = data[offset].toLong() and 0xFF
+                    val b1 = data[offset + 1].toLong() and 0xFF
+                    if (isLE) b0 or (b1 shl 8) else (b0 shl 8) or b1
+                }
+                4 -> {
+                    val b0 = data[offset].toLong() and 0xFF
+                    val b1 = data[offset + 1].toLong() and 0xFF
+                    val b2 = data[offset + 2].toLong() and 0xFF
+                    val b3 = data[offset + 3].toLong() and 0xFF
+                    if (isLE) {
+                        b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
+                    } else {
+                        (b0 shl 24) or (b1 shl 16) or (b2 shl 8) or b3
+                    }
+                }
+                else -> return null
+            }
+
+            if (bucketVal > maxPerBucket) {
+                // Not a plausible hourly bucket
+                return null
+            }
+            if (bucketVal > 0) {
+                total += bucketVal
+                nonZeroBuckets++
+            }
+            offset += bucketSize
+        }
+
+        if (total > 200000L) return null
+        return if (nonZeroBuckets > 0) total else 0L
+    }
+
+    /**
      * Best-effort parser for real steps today payload from key 0x051A.
+     * Supports single-total headers and multi-bucket hourly records (2-byte, 4-byte, or 1-byte).
      * Expects plausible range 0..100000.
-     * Logs payload hex and returns null if uncertain (no fake steps).
+     * Logs payload hex and returns null or zero if uncertain (no fake steps).
      */
     fun parseStepsFrame(frame: Frame): StepData? {
         if (frame.key != KEY_STEPS_PUSH) return null
@@ -789,47 +856,97 @@ object Protocol {
         fun u32BE(idx: Int): Long = (u8(idx) shl 24) or (u8(idx + 1) shl 16) or (u8(idx + 2) shl 8) or u8(idx + 3)
         fun u32LE(idx: Int): Long = u8(idx) or (u8(idx + 1) shl 8) or (u8(idx + 2) shl 16) or (u8(idx + 3) shl 24)
 
-        // RWfit common step offsets:
-        // Case 1: 3-byte Date prefix (Year, Month, Day) followed by 4-byte steps (BE or LE)
-        // e.g. [year, month, day, steps(4), calories(4), distance(4)]
+        // Case 1: 3-byte Date prefix (Year, Month, Day)
+        // e.g. [year, month, day, steps(4), calories(4), distance(4), ...optional hourly buckets...]
         if (data.size >= 7 && data[0].toInt() in 20..35 && data[1].toInt() in 1..12 && data[2].toInt() in 1..31) {
+            val candidateTotals = mutableListOf<Long>()
+
+            // 1. Direct header fields at offset 3
             val stepsBE = u32BE(3)
             val stepsLE = u32LE(3)
-            val chosenSteps = if (stepsBE in 0L..100000L) stepsBE else if (stepsLE in 0L..100000L) stepsLE else null
-            if (chosenSteps != null) {
+            if (stepsBE in 1L..100000L) candidateTotals.add(stepsBE)
+            if (stepsLE in 1L..100000L) candidateTotals.add(stepsLE)
+
+            // 2. Buckets starting at offset 15 (after 15-byte header: date(3) + steps(4) + cal(4) + dist(4))
+            if (data.size > 15) {
+                sumStepBuckets(data, 15, 2, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+                sumStepBuckets(data, 15, 2, isLE = true)?.let { if (it > 0) candidateTotals.add(it) }
+                sumStepBuckets(data, 15, 4, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+                sumStepBuckets(data, 15, 4, isLE = true)?.let { if (it > 0) candidateTotals.add(it) }
+                sumStepBuckets(data, 15, 1, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+            }
+
+            // 3. Buckets starting at offset 3 (date prefix directly followed by hourly buckets)
+            sumStepBuckets(data, 3, 2, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+            sumStepBuckets(data, 3, 2, isLE = true)?.let { if (it > 0) candidateTotals.add(it) }
+            sumStepBuckets(data, 3, 4, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+            sumStepBuckets(data, 3, 4, isLE = true)?.let { if (it > 0) candidateTotals.add(it) }
+            if (data.size in 27..51) {
+                sumStepBuckets(data, 3, 1, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+            }
+
+            val chosenSteps = candidateTotals.maxOrNull()
+            if (chosenSteps != null && chosenSteps > 0L) {
                 var cal = (chosenSteps * 0.04).toInt()
                 var dist = chosenSteps * 0.75
                 if (data.size >= 11) {
                     val calVal = u32BE(7).toInt()
-                    if (calVal in 0..5000) cal = calVal
+                    if (calVal in 1..5000) cal = calVal
                 }
                 if (data.size >= 15) {
                     val distVal = u32BE(11).toDouble()
-                    if (distVal in 0.0..100000.0) dist = distVal
+                    if (distVal in 1.0..100000.0) dist = distVal
                 }
                 return StepData(totalSteps = chosenSteps, caloriesKcal = cal, distanceMeters = dist, timestamp = now)
             }
+
+            // Total parsed is 0
+            val rawHasNonZero = data.drop(3).any { it.toInt() != 0 }
+            if (rawHasNonZero) {
+                val hex = frame.fullPayload.joinToString(" ") { "%02X".format(it) }
+                AppLog.w("Protocol", "0x051A: parsed total is 0 but raw payload contains non-zero step fields: $hex")
+            }
+            return StepData(totalSteps = 0L, caloriesKcal = 0, distanceMeters = 0.0, timestamp = now)
         }
 
-        // Case 2: 4-byte Unix timestamp or header, followed by 4-byte steps
+        // Case 2: 4-byte Unix timestamp or header, followed by 4-byte steps or buckets
         if (data.size >= 8) {
+            val candidateTotals = mutableListOf<Long>()
             val stepsBE = u32BE(4)
             val stepsLE = u32LE(4)
-            val chosenSteps = if (stepsBE in 0L..100000L) stepsBE else if (stepsLE in 0L..100000L) stepsLE else null
-            if (chosenSteps != null) {
+            if (stepsBE in 1L..100000L) candidateTotals.add(stepsBE)
+            if (stepsLE in 1L..100000L) candidateTotals.add(stepsLE)
+
+            sumStepBuckets(data, 8, 2, false)?.let { if (it > 0) candidateTotals.add(it) }
+            sumStepBuckets(data, 8, 2, true)?.let { if (it > 0) candidateTotals.add(it) }
+            sumStepBuckets(data, 8, 4, false)?.let { if (it > 0) candidateTotals.add(it) }
+            sumStepBuckets(data, 8, 4, true)?.let { if (it > 0) candidateTotals.add(it) }
+            sumStepBuckets(data, 4, 2, false)?.let { if (it > 0) candidateTotals.add(it) }
+            sumStepBuckets(data, 4, 2, true)?.let { if (it > 0) candidateTotals.add(it) }
+
+            val chosenSteps = candidateTotals.maxOrNull()
+            if (chosenSteps != null && chosenSteps > 0L) {
                 val cal = (chosenSteps * 0.04).toInt()
                 val dist = chosenSteps * 0.75
                 return StepData(totalSteps = chosenSteps, caloriesKcal = cal, distanceMeters = dist, timestamp = now)
             }
         }
 
-        // Case 3: Steps starts at offset 0 (4 bytes BE or LE, or 3 bytes, or 2 bytes)
+        // Case 3: Steps starts at offset 0 (4 bytes BE or LE, or 3 bytes, or 2 bytes, or buckets)
         val s0_32BE = u32BE(0)
         val s0_32LE = u32LE(0)
         val s0_24BE = u24BE(0)
         val s0_24LE = u24LE(0)
 
-        val candidate = listOf(s0_32BE, s0_32LE, s0_24BE, s0_24LE).firstOrNull { it in 0L..100000L && it != 0L }
+        val directCandidate = listOf(s0_32BE, s0_32LE, s0_24BE, s0_24LE).firstOrNull { it in 1L..100000L }
+        val bucketCandidate = listOfNotNull(
+            sumStepBuckets(data, 0, 2, false),
+            sumStepBuckets(data, 0, 2, true),
+            sumStepBuckets(data, 0, 4, false),
+            sumStepBuckets(data, 0, 4, true)
+        ).filter { it > 0 }.maxOrNull()
+
+        val candidate = listOfNotNull(directCandidate, bucketCandidate).maxOrNull()
             ?: if (data.all { it.toInt() == 0 }) 0L else null
 
         if (candidate != null) {
@@ -837,12 +954,19 @@ object Protocol {
             var dist = candidate * 0.75
             if (data.size >= 8) {
                 val calCandidate = u32BE(4).toInt()
-                if (calCandidate in 0..5000) cal = calCandidate
+                if (calCandidate in 1..5000) cal = calCandidate
             }
             return StepData(totalSteps = candidate, caloriesKcal = cal, distanceMeters = dist, timestamp = now)
         }
 
-        // If uncertain, return null (caller will log payload hex)
+        // If uncertain, check if raw payload has non-zero bytes
+        val hex = frame.fullPayload.joinToString(" ") { "%02X".format(it) }
+        val rawHasNonZero = data.any { it.toInt() != 0 }
+        if (rawHasNonZero) {
+            AppLog.w("Protocol", "0x051A: parsed total is 0 but raw payload contains non-zero step fields: $hex")
+            return StepData(totalSteps = 0L, caloriesKcal = 0, distanceMeters = 0.0, timestamp = now)
+        }
+
         return null
     }
 
@@ -886,7 +1010,7 @@ object Protocol {
         AppLog.i("Protocol", "parseSleepFrame: key=0x0505, flag=0x${"%02X".format(frame.flag)}, fullPayload hex: $fullHex (data bytes: ${data.size})")
 
         if (data.isEmpty() || data.all { it.toInt() == 0 }) {
-            AppLog.i("Protocol", "parseSleepFrame: payload is empty or all zeroes; leaving sleep record empty")
+            AppLog.i("Protocol", "ring returned empty sleep page (header only)")
             return null
         }
 
@@ -897,7 +1021,7 @@ object Protocol {
 
         val page = SleepRecordParser.parseRecords(data)
         if (page.isEmpty()) {
-            AppLog.w("Protocol", "parseSleepFrame: no valid 7-byte records in payload")
+            AppLog.w("Protocol", "parseSleepFrame: parse failure — payload has ${data.size} data bytes but no valid 7-byte sleep records: $fullHex")
             return null
         }
         for (r in page) {
@@ -917,7 +1041,7 @@ object Protocol {
         val pageNewest = page.maxOf { it.tsMillis }
         val group = groups.firstOrNull { g -> pageNewest >= g.first().tsMillis && pageNewest <= g.last().tsMillis }
         if (group == null) {
-            AppLog.w("Protocol", "parseSleepFrame: could not place page records into a night")
+            AppLog.w("Protocol", "parseSleepFrame: parse failure — could not place page records into a night")
             return null
         }
 

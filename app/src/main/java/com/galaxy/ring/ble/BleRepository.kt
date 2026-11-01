@@ -252,6 +252,11 @@ class BleRepository(
         scope.launch {
             bleManager.stepsFlow.collect { steps ->
                 AppLog.i(tagSync, "Steps received from BLEManager: ${steps.totalSteps}")
+                val currentSteps = _snapshot.value.steps?.totalSteps ?: 0L
+                if (steps.totalSteps <= 0L && currentSteps > 0L) {
+                    AppLog.w(tagSync, "Preserving current snapshot steps ($currentSteps); ignoring incoming 0 steps")
+                    return@collect
+                }
                 _snapshot.value = _snapshot.value.copy(steps = steps)
                 healthRepository.saveDailySteps(steps = steps.totalSteps, calories = steps.caloriesKcal, distanceMeters = steps.distanceMeters)
                 healthWriter.writeSteps(steps)
@@ -1363,12 +1368,18 @@ class BleRepository(
             AppLog.i(tagSync, "A) Requesting daily steps from ring (0x051A)...")
             val stepsData = bleManager.fetchSteps(gatt)
             if (stepsData != null) {
-                stepsCount = stepsData.totalSteps
-                _snapshot.value = _snapshot.value.copy(steps = stepsData)
-                healthRepository.saveDailySteps(stepsData.totalSteps, stepsData.caloriesKcal, stepsData.distanceMeters)
-                val sOk = healthWriter.writeSteps(stepsData)
-                if (sOk) hcSuccess = true
-                AppLog.i(tagSync, "Steps sync completed: $stepsCount steps (HC write: $sOk)")
+                val currentSteps = _snapshot.value.steps?.totalSteps ?: 0L
+                if (stepsData.totalSteps <= 0L && currentSteps > 0L) {
+                    AppLog.w(tagSync, "Preserving existing snapshot steps ($currentSteps) during sync; not overwriting with 0")
+                    stepsCount = currentSteps
+                } else {
+                    stepsCount = stepsData.totalSteps
+                    _snapshot.value = _snapshot.value.copy(steps = stepsData)
+                    healthRepository.saveDailySteps(stepsData.totalSteps, stepsData.caloriesKcal, stepsData.distanceMeters)
+                    val sOk = healthWriter.writeSteps(stepsData)
+                    if (sOk) hcSuccess = true
+                    AppLog.i(tagSync, "Steps sync completed: $stepsCount steps (HC write: $sOk)")
+                }
             } else {
                 AppLog.w(tagSync, "Steps query did not return valid data from 0x051A")
             }
@@ -1409,7 +1420,7 @@ class BleRepository(
                 sleepSession = latestSession
                 AppLog.i(tagSync, "Sleep sync completed: ${importedSessions.size} session(s) across ${sessionsByNight.size} night(s). Latest: ${latestSession.durationMinutes} mins")
             } else {
-                AppLog.i(tagSync, "No sleep data returned from 0x0505 paged query. Last TX: ${bleManager.lastTxHex}")
+                AppLog.i(tagSync, "ring returned empty sleep page (header only); keeping sleep UI empty without synthetic sessions.")
             }
 
             delay(200)

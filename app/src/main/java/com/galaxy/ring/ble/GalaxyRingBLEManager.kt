@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
+import java.util.Calendar
 import java.util.UUID
 
 /**
@@ -588,7 +589,12 @@ class GalaxyRingBLEManager(
                 AppLog.i(tag, "0x051A Steps RX: $hex")
                 val steps = Protocol.parseStepsFrame(frame)
                 if (steps != null) {
-                    AppLog.i(tag, "Steps successfully parsed from 051A: ${steps.totalSteps} steps")
+                    val rawHasNonZero = frame.data.drop(3.coerceAtMost(frame.data.size)).any { it.toInt() != 0 }
+                    if (steps.totalSteps == 0L && rawHasNonZero) {
+                        AppLog.w(tag, "0x051A: parsed total is 0 but raw payload contains non-zero step fields: $hex")
+                    } else {
+                        AppLog.i(tag, "Steps successfully parsed from 051A: ${steps.totalSteps} steps")
+                    }
                     _stepsFlow.emit(steps)
                 } else {
                     AppLog.w(tag, "0x051A: uncertain step data payload, leaving raw steps unparsed: $hex")
@@ -604,12 +610,16 @@ class GalaxyRingBLEManager(
             try {
                 val hex = frame.fullPayload.joinToString(" ") { "%02X".format(it) }
                 AppLog.i(tag, "0x0505 Sleep RX: $hex")
+                if (frame.data.isEmpty() || frame.data.all { it.toInt() == 0 }) {
+                    AppLog.i(tag, "ring returned empty sleep page (header only)")
+                    return@launch
+                }
                 val sleep = Protocol.parseSleepFrame(frame)
                 if (sleep != null) {
                     AppLog.i(tag, "Sleep successfully parsed from 0505: ${sleep.durationMinutes} mins")
                     _sleepFlow.emit(sleep)
                 } else {
-                    AppLog.i(tag, "0x0505: payload received but duration 0 or empty, leaving sleep record empty")
+                    AppLog.w(tag, "parse failure: 0x0505 sleep frame could not be parsed into valid session: $hex")
                 }
             } catch (e: Exception) {
                 AppLog.e(tag, "Error handling sleep frame: ${e.message}", e)
@@ -1029,7 +1039,12 @@ class GalaxyRingBLEManager(
             AppLog.i(tag, "0x051A Steps reply received: $hex")
             val steps = Protocol.parseStepsFrame(reply)
             if (steps != null) {
-                AppLog.i(tag, "Real steps parsed from 051A: ${steps.totalSteps}")
+                val rawHasNonZero = reply.data.drop(3.coerceAtMost(reply.data.size)).any { it.toInt() != 0 }
+                if (steps.totalSteps == 0L && rawHasNonZero) {
+                    AppLog.w(tag, "0x051A: parsed total is 0 but raw payload contains non-zero step fields: $hex")
+                } else {
+                    AppLog.i(tag, "Real steps parsed from 051A: ${steps.totalSteps}")
+                }
                 _stepsFlow.emit(steps)
             } else {
                 AppLog.w(tag, "0x051A Steps reply could not be parsed into plausible steps (0..100000): $hex")
@@ -1093,9 +1108,43 @@ class GalaxyRingBLEManager(
             val rxHex = reply.fullPayload.joinToString(" ") { "%02X".format(it) }
             AppLog.i(tag, "0x0505 Sleep Page $pageNum RX: $rxHex (flag=0x${"%02X".format(reply.flag)}, len=${reply.data.size})")
 
-            // Empty or all zeroes indicates end of sleep history
+            // Empty or all zeroes indicates end of sleep history / empty header-only page
             if (reply.data.isEmpty() || reply.data.all { it.toInt() == 0 }) {
-                AppLog.i(tag, "0x0505 Sleep Page $pageNum payload is empty or all zeroes. Reached end of sleep history.")
+                AppLog.i(tag, "ring returned empty sleep page (header only)")
+                if (pageNum == 1 && importedSessions.isEmpty()) {
+                    // Try one alternate READ shape (with date range) AFTER empty header-only reply
+                    val cal = Calendar.getInstance()
+                    val y = cal.get(Calendar.YEAR) % 100
+                    val m = cal.get(Calendar.MONTH) + 1
+                    val d = cal.get(Calendar.DAY_OF_MONTH)
+                    val altCommandFrame = Protocol.buildSleepCommandWithDate(y, m, d)
+                    val altTxHex = altCommandFrame.joinToString(" ") { "%02X".format(it) }
+                    AppLog.i(tag, "Trying alternate 0x0505 READ shape (date $y-$m-$d) after empty header-only reply [TX: $altTxHex]...")
+                    val altReply = executeCommand(
+                        gatt,
+                        altCommandFrame,
+                        Protocol.KEY_SLEEP,
+                        timeoutMs = 5000L,
+                        maxRetries = 1
+                    )
+                    if (altReply != null) {
+                        val altRxHex = altReply.fullPayload.joinToString(" ") { "%02X".format(it) }
+                        AppLog.i(tag, "Alternate 0x0505 READ RX: $altRxHex (data bytes: ${altReply.data.size})")
+                        if (altReply.data.isEmpty() || altReply.data.all { it.toInt() == 0 }) {
+                            AppLog.i(tag, "ring returned empty sleep page (header only) on alternate READ shape. Stopping.")
+                        } else {
+                            val session = Protocol.parseSleepFrame(altReply)
+                            if (session != null) {
+                                AppLog.i(tag, "Sleep parsed from alternate READ shape: ${session.durationMinutes} mins (${session.stages.size} stages)")
+                                importedSessions.add(session)
+                            } else {
+                                AppLog.w(tag, "parse failure: alternate 0x0505 READ shape returned data but failed to parse: $altRxHex")
+                            }
+                        }
+                    } else {
+                        AppLog.i(tag, "Alternate 0x0505 READ shape timed out (0 RX). Stopping.")
+                    }
+                }
                 break
             }
 
@@ -1114,7 +1163,7 @@ class GalaxyRingBLEManager(
                 pageNum++
                 delay(150)
             } else {
-                AppLog.i(tag, "0x0505 Page $pageNum received ($rxHex) but contains 0 sleep duration or invalid sleep (<15m). Leaving sleep record empty.")
+                AppLog.w(tag, "parse failure: 0x0505 Page $pageNum received ($rxHex) with ${reply.data.size} data bytes but failed to parse into valid sleep session. Leaving sleep record empty.")
                 break
             }
         }
