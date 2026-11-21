@@ -2,63 +2,80 @@ export interface LogEntry {
   id: string;
   timestamp: number;
   formattedTime: string;
-  level: 'I' | 'W' | 'E' | 'D';
+  level: 'D' | 'I' | 'W' | 'E';
   tag: string;
   message: string;
-  payloadHex?: string;
 }
 
-const MAX_LOG_ENTRIES = 200;
-let logListeners: ((logs: LogEntry[]) => void)[] = [];
-let logs: LogEntry[] = [
-  {
-    id: 'log-0',
-    timestamp: Date.now(),
-    formattedTime: new Date().toLocaleTimeString(),
-    level: 'I',
-    tag: 'GalaxyRing',
-    message: 'Galaxy Ring BleManager initialized with RWFit frame decoder',
-  },
-];
+type LogListener = (logs: LogEntry[]) => void;
 
-export const AppLog = {
-  i(tag: string, message: string, payloadHex?: string) {
-    AppLog.log('I', tag, message, payloadHex);
-  },
-  d(tag: string, message: string, payloadHex?: string) {
-    AppLog.log('D', tag, message, payloadHex);
-  },
-  w(tag: string, message: string, payloadHex?: string) {
-    AppLog.log('W', tag, message, payloadHex);
-  },
-  e(tag: string, message: string, payloadHex?: string) {
-    AppLog.log('E', tag, message, payloadHex);
-  },
-  log(level: 'I' | 'W' | 'E' | 'D', tag: string, message: string, payloadHex?: string) {
+class AppLogService {
+  private logs: LogEntry[] = [];
+  private listeners: Set<LogListener> = new Set();
+  private maxLogs = 500;
+
+  constructor() {
+    this.i('GalaxyRing', 'Galaxy Ring Companion & Telemetry System initialized');
+    this.i('BleManager', 'Bluetooth LE 5.3 adapter ready. Device address: E4:7B:A2:91:34:F8');
+    this.i('HealthConnect', 'Health Connect client connected. Reading HeartRate, SpO2, Sleep, Steps');
+    this.i('RoomDb', 'Local RingDatabase initialized (v1). Offline encryption active');
+  }
+
+  public subscribe(listener: LogListener): () => void {
+    this.listeners.add(listener);
+    listener([...this.logs]);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify() {
+    const copy = [...this.logs];
+    this.listeners.forEach((fn) => fn(copy));
+  }
+
+  private log(level: 'D' | 'I' | 'W' | 'E', tag: string, message: string) {
+    const now = new Date();
+    const formattedTime = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
     const entry: LogEntry = {
-      id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      id: Math.random().toString(36).substring(2, 9),
       timestamp: Date.now(),
-      formattedTime: new Date().toLocaleTimeString(),
+      formattedTime,
       level,
       tag,
       message,
-      payloadHex,
     };
-    logs = [entry, ...logs.slice(0, MAX_LOG_ENTRIES - 1)];
-    logListeners.forEach((fn) => fn([...logs]));
-  },
-  getLogs(): LogEntry[] {
-    return [...logs];
-  },
-  clear() {
-    logs = [];
-    logListeners.forEach((fn) => fn([]));
-  },
-  subscribe(fn: (logs: LogEntry[]) => void) {
-    logListeners.push(fn);
-    fn([...logs]);
-    return () => {
-      logListeners = logListeners.filter((listener) => listener !== fn);
-    };
-  },
-};
+    this.logs.unshift(entry);
+    if (this.logs.length > this.maxLogs) {
+      this.logs.pop();
+    }
+    this.notify();
+  }
+
+  public d(tag: string, message: string) {
+    this.log('D', tag, message);
+  }
+
+  public i(tag: string, message: string) {
+    this.log('I', tag, message);
+  }
+
+  public w(tag: string, message: string) {
+    this.log('W', tag, message);
+  }
+
+  public e(tag: string, message: string) {
+    this.log('E', tag, message);
+  }
+
+  public clear() {
+    this.logs = [];
+    this.notify();
+  }
+
+  public getLogs(): LogEntry[] {
+    return [...this.logs];
+  }
+}
+
+export const AppLog = new AppLogService();

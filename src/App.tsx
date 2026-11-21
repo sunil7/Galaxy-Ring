@@ -28,7 +28,8 @@ import {
   Smartphone,
   Copy,
   Trash2,
-  Share2
+  Share2,
+  Check
 } from 'lucide-react';
 import { AppLog, LogEntry } from './services/appLog';
 import {
@@ -245,7 +246,6 @@ export default function App() {
       .reduce((acc, curr) => acc + curr.durationMinutes, 0);
   }, [sleepSegments]);
 
-  // Stage color lookup
   const getStageColor = (stage: SleepStage) => {
     switch (stage) {
       case 'DEEP':
@@ -455,7 +455,7 @@ export default function App() {
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
                   <span>Resting: 64 bpm</span>
-                  <span className="text-emerald-400">Normal</span>
+                  <span className="text-emerald-400 font-medium">Normal</span>
                 </div>
               </div>
 
@@ -473,7 +473,7 @@ export default function App() {
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
                   <span>Nightly min: 94%</span>
-                  <span className="text-emerald-400">Optimal</span>
+                  <span className="text-emerald-400 font-medium">Optimal</span>
                 </div>
               </div>
 
@@ -491,16 +491,16 @@ export default function App() {
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
                   <span>Baseline: 52 ms</span>
-                  <span className="text-sky-400">Balanced</span>
+                  <span className="text-sky-400 font-medium">Balanced</span>
                 </div>
               </div>
 
               {/* Stress Card */}
               <div className="p-5 rounded-2xl bg-[#111827] border border-slate-800 hover:border-slate-700 transition">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-400">Stress Index</span>
+                  <span className="text-xs font-semibold text-slate-400">Stress Score</span>
                   <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-                    <Sliders className="w-4 h-4" />
+                    <Flame className="w-4 h-4" />
                   </div>
                 </div>
                 <div className="mt-3 flex items-baseline space-x-2">
@@ -508,8 +508,8 @@ export default function App() {
                   <span className="text-xs text-slate-400">/ 100</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
-                  <span>Zone: Low tension</span>
-                  <span className="text-emerald-400">Calm</span>
+                  <span>Autonomic index</span>
+                  <span className="text-emerald-400 font-medium">Relaxed</span>
                 </div>
               </div>
             </div>
@@ -517,77 +517,39 @@ export default function App() {
             {/* Daily Activity Summary */}
             <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Footprints className="w-5 h-5 text-emerald-400" />
-                  <span>Today's Physical Activity</span>
-                </h3>
-                <span className="text-xs font-medium text-slate-400">Goal: 10,000 steps</span>
+                <div className="flex items-center space-x-3">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400">
+                    <Footprints className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-white">Daily Steps & Motion</h3>
+                    <p className="text-xs text-slate-400">Hardware 3-axis accelerometer sensor packet (0x051A)</p>
+                  </div>
+                </div>
+                <span className="text-xs text-slate-400">Goal: 10,000 steps</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div>
-                  <div className="flex justify-between text-sm mb-1.5">
-                    <span className="text-slate-400">Steps Taken</span>
-                    <span className="font-bold text-white">{steps.toLocaleString()} / 10,000</span>
-                  </div>
-                  <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-emerald-400 h-2.5 rounded-full"
-                      style={{ width: `${Math.min(100, (steps / 10000) * 100)}%` }}
-                    ></div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80">
+                  <p className="text-xs text-slate-400">Total Steps</p>
+                  <p className="text-2xl font-bold text-white mt-1">{steps.toLocaleString()}</p>
+                  <div className="w-full bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
+                    <div className="bg-emerald-400 h-2 rounded-full" style={{ width: `${Math.min(100, (steps / 10000) * 100)}%` }}></div>
                   </div>
                 </div>
 
-                <div>
-                  <div className="flex justify-between text-sm mb-1.5">
-                    <span className="text-slate-400">Active Calories</span>
-                    <span className="font-bold text-white">{calories} kcal</span>
-                  </div>
-                  <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-rose-500 h-2.5 rounded-full"
-                      style={{ width: `${Math.min(100, (calories / 500) * 100)}%` }}
-                    ></div>
-                  </div>
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80">
+                  <p className="text-xs text-slate-400">Active Calories</p>
+                  <p className="text-2xl font-bold text-white mt-1">{calories} <span className="text-sm font-normal text-slate-400">kcal</span></p>
+                  <p className="text-xs text-slate-500 mt-2">METs metabolic equivalent</p>
                 </div>
 
-                <div>
-                  <div className="flex justify-between text-sm mb-1.5">
-                    <span className="text-slate-400">Distance Covered</span>
-                    <span className="font-bold text-white">{distanceKm} km</span>
-                  </div>
-                  <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-sky-400 h-2.5 rounded-full"
-                      style={{ width: `${Math.min(100, (distanceKm / 8) * 100)}%` }}
-                    ></div>
-                  </div>
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80">
+                  <p className="text-xs text-slate-400">Distance</p>
+                  <p className="text-2xl font-bold text-white mt-1">{distanceKm} <span className="text-sm font-normal text-slate-400">km</span></p>
+                  <p className="text-xs text-slate-500 mt-2">Stride calculated estimation</p>
                 </div>
               </div>
-            </div>
-
-            {/* Sleep Summary Card */}
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-6">
-              <div className="space-y-2">
-                <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase">
-                  <Moon className="w-4 h-4" />
-                  <span>Last Night's Sleep Analysis</span>
-                </div>
-                <h3 className="text-xl font-bold text-white">
-                  7 hrs 45 mins • <span className="text-emerald-400">Sleep Score 88</span>
-                </h3>
-                <p className="text-xs text-slate-400 max-w-lg">
-                  Optimal deep sleep restorative cycle detected. Sleep regularity index was 92% with low nighttime awakening frequency.
-                </p>
-              </div>
-
-              <button
-                onClick={() => setActiveTab('sleep')}
-                className="px-4 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold transition flex items-center space-x-2"
-              >
-                <span>View Full Hypnogram</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
             </div>
           </div>
         )}
@@ -595,85 +557,66 @@ export default function App() {
         {/* TAB 2: VITALS & VIBE */}
         {activeTab === 'vitals' && (
           <div className="space-y-6">
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-white">Continuous Biosensor Telemetry</h2>
-                  <p className="text-xs text-slate-400">Photoplethysmography (PPG) and HRV waveform samples</p>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => startMeasurement('Heart Rate')}
-                    className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition flex items-center space-x-1.5"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>On-demand HR</span>
-                  </button>
-                  <button
-                    onClick={() => startMeasurement('SpO₂')}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
-                  >
-                    Measure SpO₂
-                  </button>
-                  <button
-                    onClick={() => startMeasurement('HRV')}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
-                  >
-                    Measure HRV
-                  </button>
-                </div>
-              </div>
+            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800">
+              <h2 className="text-xl font-bold text-white mb-2">Continuous Physiological Vitals</h2>
+              <p className="text-sm text-slate-400 mb-6">
+                Galaxy Ring continuously measures PPG pulse waveforms, RMSSD heart rate variability, and peripheral blood oxygenation.
+              </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
-                {/* Heart Rate history box */}
-                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="p-5 rounded-xl bg-slate-900/80 border border-slate-800">
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-semibold text-rose-400 flex items-center gap-1.5">
-                      <Heart className="w-4 h-4" /> Heart Rate Profile
-                    </span>
-                    <span className="text-xs text-slate-400 font-mono">Current: {currentHr} BPM</span>
+                    <div className="flex items-center space-x-2">
+                      <Heart className="w-5 h-5 text-rose-400" />
+                      <h4 className="font-semibold text-white">Heart Rate Zones</h4>
+                    </div>
+                    <span className="text-xs text-slate-400">Current: {currentHr} BPM</span>
                   </div>
-                  <div className="h-28 flex items-end space-x-1.5 pt-4">
-                    {[62, 65, 68, 72, 70, 74, 76, 71, 69, 73, 75, 72, 68, 74, currentHr].map((val, idx) => (
-                      <div key={idx} className="flex-1 flex flex-col items-center gap-1">
-                        <div
-                          className="w-full rounded-t bg-gradient-to-t from-rose-500/30 to-rose-500 transition-all duration-300"
-                          style={{ height: `${(val / 110) * 80}px` }}
-                        ></div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex justify-between text-[10px] text-slate-500 mt-2 font-mono">
-                    <span>12:00</span>
-                    <span>14:00</span>
-                    <span>16:00</span>
-                    <span>Now</span>
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between py-1 border-b border-slate-800">
+                      <span className="text-slate-400">Resting Heart Rate</span>
+                      <span className="text-white font-medium">62 bpm</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-slate-800">
+                      <span className="text-slate-400">Daily Average</span>
+                      <span className="text-white font-medium">74 bpm</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-slate-800">
+                      <span className="text-slate-400">Peak Exercise</span>
+                      <span className="text-white font-medium">138 bpm</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="text-slate-400">Nightly Minimum</span>
+                      <span className="text-emerald-400 font-medium">54 bpm</span>
+                    </div>
                   </div>
                 </div>
 
-                {/* SpO2 history box */}
-                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+                <div className="p-5 rounded-xl bg-slate-900/80 border border-slate-800">
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-semibold text-sky-400 flex items-center gap-1.5">
-                      <Activity className="w-4 h-4" /> SpO₂ Oxygen Saturation
-                    </span>
-                    <span className="text-xs text-slate-400 font-mono">Current: {currentSpo2}%</span>
+                    <div className="flex items-center space-x-2">
+                      <Activity className="w-5 h-5 text-sky-400" />
+                      <h4 className="font-semibold text-white">Blood Oxygenation (SpO₂)</h4>
+                    </div>
+                    <span className="text-xs text-slate-400">Current: {currentSpo2}%</span>
                   </div>
-                  <div className="h-28 flex items-end space-x-1.5 pt-4">
-                    {[97, 98, 98, 99, 97, 98, 98, 99, 98, 98, 97, 98, 99, 98, currentSpo2].map((val, idx) => (
-                      <div key={idx} className="flex-1 flex flex-col items-center gap-1">
-                        <div
-                          className="w-full rounded-t bg-gradient-to-t from-sky-500/30 to-sky-400 transition-all duration-300"
-                          style={{ height: `${((val - 90) / 10) * 80}px` }}
-                        ></div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex justify-between text-[10px] text-slate-500 mt-2 font-mono">
-                    <span>12:00</span>
-                    <span>14:00</span>
-                    <span>16:00</span>
-                    <span>Now</span>
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between py-1 border-b border-slate-800">
+                      <span className="text-slate-400">Daytime Median</span>
+                      <span className="text-white font-medium">98%</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-slate-800">
+                      <span className="text-slate-400">Sleep Lowest Point</span>
+                      <span className="text-white font-medium">94%</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-slate-800">
+                      <span className="text-slate-400">Desaturations (&lt;90%)</span>
+                      <span className="text-emerald-400 font-medium">0 events</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="text-slate-400">Oxygen Stability</span>
+                      <span className="text-emerald-400 font-medium">High</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -684,171 +627,149 @@ export default function App() {
         {/* TAB 3: SLEEP & HYPNOGRAM */}
         {activeTab === 'sleep' && (
           <div className="space-y-6">
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-6">
-              <div className="flex items-center justify-between">
+            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Sleep Architecture & Hypnogram</h2>
-                  <p className="text-xs text-slate-400">Computed from overnight PPG pulse variability and 3D accelerometer</p>
+                  <h2 className="text-xl font-bold text-white">Overnight Sleep Hypnogram</h2>
+                  <p className="text-xs text-slate-400">Extracted from Galaxy Ring sleep page memory (0x0505)</p>
                 </div>
-                <div className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold">
-                  Score: 88 / 100
+                <div className="flex items-center space-x-2">
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    Sleep Score: 87 / 100
+                  </span>
                 </div>
               </div>
 
-              {/* Hypnogram Visual Timeline */}
+              {/* Hypnogram Bar */}
               <div className="space-y-2">
-                <div className="flex justify-between text-xs text-slate-400">
-                  <span>11:00 PM</span>
-                  <span>Timeline of Sleep Stages</span>
-                  <span>7:15 AM</span>
-                </div>
-                <div className="h-14 w-full flex rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-                  {sleepSegments.map((segment, idx) => (
+                <div className="h-16 w-full rounded-xl overflow-hidden flex border border-slate-800 p-1 bg-slate-950 gap-1">
+                  {sleepSegments.map((seg, idx) => (
                     <div
                       key={idx}
-                      title={`${segment.stage}: ${segment.durationMinutes} mins`}
-                      style={{ width: `${(segment.durationMinutes / (totalSleepMinutes + awakeMinutes)) * 100}%` }}
-                      className={`h-full flex items-center justify-center text-[10px] font-bold border-r border-slate-900/50 transition-all hover:opacity-90 ${getStageColor(
-                        segment.stage
-                      )}`}
+                      className={`h-full rounded flex items-center justify-center text-[10px] font-bold ${getStageColor(seg.stage)} transition-all hover:opacity-90`}
+                      style={{ width: `${(seg.durationMinutes / (totalSleepMinutes + awakeMinutes)) * 100}%` }}
+                      title={`${seg.stage}: ${seg.durationMinutes} mins`}
                     >
-                      <span className="hidden sm:inline">{segment.stage}</span>
+                      {seg.durationMinutes >= 30 && seg.stage}
                     </div>
                   ))}
                 </div>
-              </div>
 
-              {/* Stages Breakdown Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="p-4 rounded-xl bg-indigo-950/20 border border-indigo-500/30">
-                  <span className="text-xs font-semibold text-indigo-300">Deep Sleep</span>
-                  <p className="text-2xl font-bold text-white mt-1">{deepMinutes}m</p>
-                  <span className="text-[11px] text-slate-400">{Math.round((deepMinutes / totalSleepMinutes) * 100)}% of total</span>
-                </div>
-
-                <div className="p-4 rounded-xl bg-purple-950/20 border border-purple-500/30">
-                  <span className="text-xs font-semibold text-purple-300">REM Sleep</span>
-                  <p className="text-2xl font-bold text-white mt-1">{remMinutes}m</p>
-                  <span className="text-[11px] text-slate-400">{Math.round((remMinutes / totalSleepMinutes) * 100)}% of total</span>
-                </div>
-
-                <div className="p-4 rounded-xl bg-sky-950/20 border border-sky-500/30">
-                  <span className="text-xs font-semibold text-sky-300">Light Sleep</span>
-                  <p className="text-2xl font-bold text-white mt-1">{lightMinutes}m</p>
-                  <span className="text-[11px] text-slate-400">{Math.round((lightMinutes / totalSleepMinutes) * 100)}% of total</span>
-                </div>
-
-                <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-500/30">
-                  <span className="text-xs font-semibold text-amber-300">Awake Time</span>
-                  <p className="text-2xl font-bold text-white mt-1">{awakeMinutes}m</p>
-                  <span className="text-[11px] text-slate-400">2 brief awakenings</span>
+                <div className="flex justify-between text-xs text-slate-500 px-1 font-mono">
+                  <span>11:20 PM</span>
+                  <span>02:30 AM (Mid-night)</span>
+                  <span>07:10 AM</span>
                 </div>
               </div>
 
-              {/* Recovery tips */}
-              <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-sky-400">Sleep Recovery Insight</h4>
-                <p className="text-xs text-slate-300">
-                  Your deep sleep duration ({deepMinutes} mins) was above the 20% benchmark, indicating effective muscular and neuro-cognitive restoration.
-                </p>
+              {/* Stage breakdown grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6">
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-indigo-500/20">
+                  <span className="text-xs text-indigo-400 font-semibold">Deep Sleep</span>
+                  <p className="text-xl font-bold text-white mt-1">{deepMinutes} <span className="text-xs text-slate-400">mins</span></p>
+                  <p className="text-[11px] text-slate-400 mt-1">{Math.round((deepMinutes / totalSleepMinutes) * 100)}% of total</p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-purple-500/20">
+                  <span className="text-xs text-purple-400 font-semibold">REM Sleep</span>
+                  <p className="text-xl font-bold text-white mt-1">{remMinutes} <span className="text-xs text-slate-400">mins</span></p>
+                  <p className="text-[11px] text-slate-400 mt-1">{Math.round((remMinutes / totalSleepMinutes) * 100)}% of total</p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-sky-500/20">
+                  <span className="text-xs text-sky-400 font-semibold">Light Sleep</span>
+                  <p className="text-xl font-bold text-white mt-1">{lightMinutes} <span className="text-xs text-slate-400">mins</span></p>
+                  <p className="text-[11px] text-slate-400 mt-1">{Math.round((lightMinutes / totalSleepMinutes) * 100)}% of total</p>
+                </div>
+
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-amber-500/20">
+                  <span className="text-xs text-amber-400 font-semibold">Awake Time</span>
+                  <p className="text-xl font-bold text-white mt-1">{awakeMinutes} <span className="text-xs text-slate-400">mins</span></p>
+                  <p className="text-[11px] text-slate-400 mt-1">2 awakenings</p>
+                </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 4: MONITORING SETTINGS */}
+        {/* TAB 4: SETTINGS */}
         {activeTab === 'settings' && (
           <div className="space-y-6">
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-6">
-              <div>
-                <h2 className="text-xl font-bold text-white">Ring Monitoring Schedules</h2>
-                <p className="text-xs text-slate-400">Configure continuous background telemetry and sensor polling intervals</p>
-              </div>
+            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800">
+              <h2 className="text-xl font-bold text-white mb-1">Hardware & Monitoring Preferences</h2>
+              <p className="text-xs text-slate-400 mb-6">Configure background periodic BLE polling intervals and ring optical sensors.</p>
 
+              {/* Intervals */}
               <div className="space-y-4">
                 {Object.values(monitoringConfigs).map((cfg) => (
-                  <div
-                    key={cfg.key}
-                    className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
+                  <div key={cfg.key} className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between">
                     <div>
-                      <h4 className="text-sm font-semibold text-white">{cfg.label}</h4>
-                      <p className="text-xs text-slate-400">Interval: Every {cfg.intervalMin} minutes</p>
+                      <p className="text-sm font-semibold text-white">{cfg.label}</p>
+                      <p className="text-xs text-slate-400">Sample interval: every {cfg.intervalMin} minutes</p>
                     </div>
-
                     <div className="flex items-center space-x-3">
                       <select
                         value={cfg.intervalMin}
                         onChange={(e) => {
-                          const val = parseInt(e.target.value);
-                          setMonitoringConfigs((prev) => ({
+                          const val = Number(e.target.value);
+                          setMonitoringConfigs(prev => ({
                             ...prev,
-                            [cfg.key]: { ...prev[cfg.key], intervalMin: val },
+                            [cfg.key]: { ...cfg, intervalMin: val }
                           }));
-                          AppLog.i('Settings', `Updated ${cfg.label} interval to ${val} min`);
+                          AppLog.i('Settings', `Updated interval for ${cfg.key}: ${val} min`);
                         }}
-                        className="bg-slate-800 text-xs text-slate-200 border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
+                        className="bg-slate-800 text-slate-200 border border-slate-700 rounded-lg px-2.5 py-1 text-xs"
                       >
-                        <option value={15}>Every 15 min</option>
-                        <option value={30}>Every 30 min</option>
-                        <option value={60}>Every 60 min</option>
-                        <option value={120}>Every 2 hours</option>
+                        <option value={15}>15 min</option>
+                        <option value={30}>30 min</option>
+                        <option value={60}>60 min</option>
+                        <option value={120}>120 min</option>
                       </select>
-
-                      <button
-                        onClick={() => {
-                          const updated = !cfg.enabled;
-                          setMonitoringConfigs((prev) => ({
+                      <input
+                        type="checkbox"
+                        checked={cfg.enabled}
+                        onChange={(e) => {
+                          const en = e.target.checked;
+                          setMonitoringConfigs(prev => ({
                             ...prev,
-                            [cfg.key]: { ...prev[cfg.key], enabled: updated },
+                            [cfg.key]: { ...cfg, enabled: en }
                           }));
-                          AppLog.i('Settings', `Toggled ${cfg.label}: ${updated ? 'ENABLED' : 'DISABLED'}`);
+                          AppLog.i('Settings', `Toggled ${cfg.key}: ${en ? 'enabled' : 'disabled'}`);
                         }}
-                        className={`w-12 h-6 rounded-full transition-colors relative p-0.5 ${
-                          cfg.enabled ? 'bg-sky-500' : 'bg-slate-700'
-                        }`}
-                      >
-                        <div
-                          className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                            cfg.enabled ? 'translate-x-6' : 'translate-x-0'
-                          }`}
-                        ></div>
-                      </button>
+                        className="w-4 h-4 rounded text-sky-500 focus:ring-0 bg-slate-800 border-slate-700"
+                      />
                     </div>
                   </div>
                 ))}
               </div>
 
-              {/* Ring Screen / LED Brightness Section */}
-              <div className="pt-6 border-t border-slate-800 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-white flex items-center gap-2">
-                      <Sun className="w-4 h-4 text-amber-400" />
-                      <span>Ring Sensor LED / Screen Brightness</span>
-                    </h3>
-                    <p className="text-xs text-slate-400">Controls optical sensor illumination brightness level</p>
-                  </div>
-                  <span className="text-xs font-mono text-emerald-400">{brightnessStatus}</span>
+              {/* Screen / LED Brightness Probe */}
+              <div className="mt-8 pt-6 border-t border-slate-800">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-base font-bold text-white">Ring Optical LED / Screen Brightness</h3>
+                  <span className="text-xs text-slate-400">{brightnessStatus}</span>
                 </div>
+                <p className="text-xs text-slate-400 mb-4">
+                  Sends firmware probe candidates over BLE characteristic to set optical intensity.
+                </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
-                    { lvl: 0, label: 'Off' },
-                    { lvl: 1, label: 'Dim' },
-                    { lvl: 2, label: 'Soft' },
-                    { lvl: 3, label: 'Strong' },
+                    { lvl: 0 as ScreenBrightnessLevel, label: 'Off' },
+                    { lvl: 1 as ScreenBrightnessLevel, label: 'Dim light' },
+                    { lvl: 2 as ScreenBrightnessLevel, label: 'Soft light' },
+                    { lvl: 3 as ScreenBrightnessLevel, label: 'Strong light' },
                   ].map((item) => (
                     <button
                       key={item.lvl}
-                      onClick={() => handleBrightnessChange(item.lvl as ScreenBrightnessLevel)}
+                      onClick={() => handleBrightnessChange(item.lvl)}
                       className={`p-3 rounded-xl border text-xs font-semibold transition ${
                         brightness === item.lvl
-                          ? 'bg-sky-500/20 text-sky-300 border-sky-500'
-                          : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:border-slate-700'
+                          ? 'bg-sky-500/20 border-sky-400 text-sky-300'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
                       }`}
                     >
-                      {item.label} (Level {item.lvl})
+                      {item.label}
                     </button>
                   ))}
                 </div>
@@ -860,160 +781,137 @@ export default function App() {
         {/* TAB 5: APNEA RISK */}
         {activeTab === 'apnea' && (
           <div className="space-y-6">
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800">
+              <div className="flex items-center space-x-3 mb-2">
+                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
+                  <ShieldAlert className="w-5 h-5" />
+                </div>
                 <div>
-                  <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                    <ShieldAlert className="w-5 h-5 text-amber-400" />
-                    <span>Sleep Apnea Risk Screener</span>
-                  </h2>
-                  <p className="text-xs text-slate-400">Heuristic overnight oxygen desaturation & breathing stability analysis</p>
-                </div>
-
-                <div
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold ${
-                    apneaReport.riskBand === 'HIGH'
-                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
-                      : apneaReport.riskBand === 'MODERATE'
-                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                      : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                  }`}
-                >
-                  Risk Assessment: {apneaReport.riskBand}
-                </div>
-              </div>
-
-              {/* Symptoms Checklist */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Reported Symptoms</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[
-                    { key: 'snoring', label: 'Chronic loud snoring during sleep' },
-                    { key: 'wakingGasping', label: 'Waking up gasping or choking' },
-                    { key: 'morningHeadaches', label: 'Frequent morning headaches' },
-                    { key: 'daytimeFatigue', label: 'Excessive daytime somnolence / fatigue' },
-                  ].map((symptom) => {
-                    const isChecked = apneaSymptoms[symptom.key as keyof SelfReportSymptoms];
-                    return (
-                      <label
-                        key={symptom.key}
-                        className="flex items-center space-x-3 p-3 rounded-xl bg-slate-900/60 border border-slate-800 cursor-pointer hover:border-slate-700"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) =>
-                            setApneaSymptoms((prev) => ({
-                              ...prev,
-                              [symptom.key]: e.target.checked,
-                            }))
-                          }
-                          className="rounded text-sky-500 focus:ring-0 bg-slate-800 border-slate-700"
-                        />
-                        <span className="text-xs text-slate-200">{symptom.label}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Findings & Recommendations */}
-              <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-sky-400">Telemetry Findings</h4>
-                <ul className="space-y-1.5 text-xs text-slate-300">
-                  {apneaReport.findings.map((f, i) => (
-                    <li key={i} className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-                      <span>{f}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="pt-2 border-t border-slate-800 text-xs text-amber-300/90 font-medium">
-                  {apneaReport.recommendation}
+                  <h2 className="text-xl font-bold text-white">Sleep Apnea Risk Evaluation</h2>
+                  <p className="text-xs text-slate-400">Heuristic overnight oxygen desaturation and clinical screening module</p>
                 </div>
               </div>
 
               {/* Disclaimer */}
-              <p className="text-[11px] text-slate-500 italic">
-                Notice: Informational risk indicators only — not a clinical medical diagnosis. Consult a certified clinician or sleep specialist if symptoms persist.
-              </p>
+              <div className="my-4 p-3 rounded-xl bg-amber-950/30 border border-amber-500/30 text-xs text-amber-200">
+                <p className="font-semibold mb-0.5">Informational Health Screener Only</p>
+                <p className="text-amber-300/80">This feature is not intended to diagnose sleep apnea or replace a clinical polysomnography (PSG) test.</p>
+              </div>
+
+              {/* Self-reported symptoms toggles */}
+              <div className="space-y-3 mt-6">
+                <h4 className="text-sm font-bold text-white">Self-Reported Nightly Symptoms</h4>
+                {[
+                  { key: 'snoring' as keyof SelfReportSymptoms, label: 'Chronic or loud snoring' },
+                  { key: 'wakingGasping' as keyof SelfReportSymptoms, label: 'Waking up gasping or choking' },
+                  { key: 'morningHeadaches' as keyof SelfReportSymptoms, label: 'Morning headaches or dry mouth' },
+                  { key: 'daytimeFatigue' as keyof SelfReportSymptoms, label: 'Excessive daytime fatigue / drowsiness' },
+                ].map((symptom) => (
+                  <label key={symptom.key} className="flex items-center justify-between p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 cursor-pointer hover:bg-slate-900">
+                    <span className="text-xs text-slate-300">{symptom.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={apneaSymptoms[symptom.key]}
+                      onChange={(e) => {
+                        setApneaSymptoms(prev => ({
+                          ...prev,
+                          [symptom.key]: e.target.checked
+                        }));
+                      }}
+                      className="w-4 h-4 rounded text-sky-500 bg-slate-800 border-slate-700"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              {/* Report Summary */}
+              <div className="mt-6 p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-semibold text-slate-400">Calculated Assessment</span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                    apneaReport.riskBand === 'HIGH' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' :
+                    apneaReport.riskBand === 'MODERATE' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
+                    'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  }`}>
+                    {apneaReport.riskBand} RISK
+                  </span>
+                </div>
+                <div className="space-y-1 text-xs text-slate-300">
+                  {apneaReport.findings.map((f, i) => (
+                    <p key={i} className="flex items-center gap-2">
+                      <span className="h-1.5 w-1.5 rounded-full bg-sky-400"></span>
+                      <span>{f}</span>
+                    </p>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-400 mt-4 pt-3 border-t border-slate-800 italic">
+                  {apneaReport.recommendation}
+                </p>
+              </div>
             </div>
           </div>
         )}
 
-        {/* TAB 6: BLE TELEMETRY LOGS */}
+        {/* TAB 6: BLE LOGS */}
         {activeTab === 'logs' && (
-          <div className="space-y-6">
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                    <Terminal className="w-5 h-5 text-sky-400" />
-                    <span>BLE Diagnostic Log Stream</span>
-                  </h2>
-                  <p className="text-xs text-slate-400">Live GATT packets, frame decoders, and probe transactions</p>
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#111827] border border-slate-800">
+              <div className="flex items-center space-x-2">
+                <Terminal className="w-5 h-5 text-sky-400" />
+                <h2 className="text-lg font-bold text-white">BLE Telemetry & Protocol Console</h2>
+              </div>
+              <div className="flex items-center space-x-2">
+                <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-800 text-xs">
+                  {(['ALL', 'I', 'W', 'E'] as const).map(lvl => (
+                    <button
+                      key={lvl}
+                      onClick={() => setLogFilter(lvl)}
+                      className={`px-2.5 py-1 rounded ${logFilter === lvl ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'}`}
+                    >
+                      {lvl}
+                    </button>
+                  ))}
                 </div>
 
-                <div className="flex items-center space-x-2">
-                  <div className="flex bg-slate-900 p-1 rounded-lg border border-slate-800 text-xs">
-                    {(['ALL', 'I', 'W', 'E'] as const).map((lvl) => (
-                      <button
-                        key={lvl}
-                        onClick={() => setLogFilter(lvl)}
-                        className={`px-2.5 py-1 rounded font-mono ${
-                          logFilter === lvl ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        {lvl}
-                      </button>
-                    ))}
+                <button
+                  onClick={copyAllLogs}
+                  className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700"
+                >
+                  {copiedLogs ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedLogs ? 'Copied' : 'Copy'}</span>
+                </button>
+
+                <button
+                  onClick={() => AppLog.clear()}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-rose-400 border border-slate-700"
+                  title="Clear logs"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Log list container */}
+            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 font-mono text-xs max-h-[500px] overflow-y-auto space-y-1.5">
+              {filteredLogs.length === 0 ? (
+                <p className="text-slate-500 text-center py-8">No log entries matching filter.</p>
+              ) : (
+                filteredLogs.map((entry) => (
+                  <div key={entry.id} className="flex items-start space-x-2 py-0.5 leading-relaxed">
+                    <span className="text-slate-500 shrink-0">{entry.formattedTime}</span>
+                    <span className={`px-1.5 rounded text-[10px] font-bold shrink-0 ${
+                      entry.level === 'E' ? 'bg-rose-500/20 text-rose-400' :
+                      entry.level === 'W' ? 'bg-amber-500/20 text-amber-400' :
+                      entry.level === 'I' ? 'bg-sky-500/20 text-sky-400' :
+                      'bg-slate-800 text-slate-400'
+                    }`}>
+                      {entry.level}
+                    </span>
+                    <span className="text-indigo-400 shrink-0 font-semibold">[{entry.tag}]</span>
+                    <span className="text-slate-300 break-all">{entry.message}</span>
                   </div>
-
-                  <button
-                    onClick={copyAllLogs}
-                    className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition text-xs flex items-center gap-1.5"
-                    title="Copy logs"
-                  >
-                    <Copy className="w-4 h-4" />
-                    <span className="hidden sm:inline">{copiedLogs ? 'Copied!' : 'Copy'}</span>
-                  </button>
-
-                  <button
-                    onClick={() => AppLog.clear()}
-                    className="p-2 rounded-lg bg-slate-800 hover:bg-rose-900/40 text-slate-300 hover:text-rose-300 transition text-xs flex items-center gap-1.5"
-                    title="Clear logs"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span className="hidden sm:inline">Clear</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Log console window */}
-              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs max-h-96 overflow-y-auto space-y-2">
-                {filteredLogs.length === 0 ? (
-                  <p className="text-slate-500 italic">No log entries matching filter.</p>
-                ) : (
-                  filteredLogs.map((log) => (
-                    <div key={log.id} className="flex items-start space-x-2 text-slate-300 leading-relaxed">
-                      <span className="text-slate-500 shrink-0">{log.formattedTime}</span>
-                      <span
-                        className={`px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 ${
-                          log.level === 'E'
-                            ? 'bg-rose-500/20 text-rose-400'
-                            : log.level === 'W'
-                            ? 'bg-amber-500/20 text-amber-400'
-                            : 'bg-sky-500/20 text-sky-400'
-                        }`}
-                      >
-                        {log.level}
-                      </span>
-                      <span className="text-slate-400 shrink-0">[{log.tag}]</span>
-                      <span className="break-all">{log.message}</span>
-                    </div>
-                  ))
-                )}
-              </div>
+                ))
+              )}
             </div>
           </div>
         )}
@@ -1021,45 +919,55 @@ export default function App() {
         {/* TAB 7: ANDROID NATIVE APP */}
         {activeTab === 'android' && (
           <div className="space-y-6">
-            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800 space-y-6">
-              <div className="flex items-center space-x-3">
-                <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="p-6 rounded-2xl bg-[#111827] border border-slate-800">
+              <div className="flex items-center space-x-3 mb-4">
+                <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-400">
                   <Smartphone className="w-6 h-6" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-bold text-white">Android Native Application Details</h2>
-                  <p className="text-xs text-slate-400">Kotlin, Jetpack Compose, Health Connect & Room Persistence</p>
+                  <h2 className="text-xl font-bold text-white">Full Native Android App (Kotlin + Compose)</h2>
+                  <p className="text-xs text-slate-400">Fully implemented under /app directory in this project</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
-                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-sky-400" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+                  <h4 className="font-semibold text-white mb-2 text-sm flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     <span>Android Architecture</span>
                   </h4>
-                  <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
-                    <li><strong className="text-white">UI Layer:</strong> Jetpack Compose with Material 3 styling</li>
-                    <li><strong className="text-white">Data Layer:</strong> Room Database (Entities: HR, SpO₂, Sleep, Steps)</li>
-                    <li><strong className="text-white">BLE Engine:</strong> GalaxyRingBLEManager with custom GATT protocol</li>
-                    <li><strong className="text-white">Sync Service:</strong> Android Health Connect Writer & WorkManager worker</li>
+                  <ul className="text-xs text-slate-400 space-y-1.5 list-disc list-inside">
+                    <li>Kotlin 2.0 with Jetpack Compose & Material 3</li>
+                    <li>Android SDK 36 (targetSdk 36, minSdk 26)</li>
+                    <li>Offline-first private Room database (v1)</li>
+                    <li>Google Health Connect SDK integration</li>
+                    <li>Bluetooth Low Energy GATT manager & background service</li>
                   </ul>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
-                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Download className="w-4 h-4 text-emerald-400" />
-                    <span>Generate & Install APK</span>
+                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+                  <h4 className="font-semibold text-white mb-2 text-sm flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>Key Native Classes</span>
                   </h4>
-                  <p className="text-xs text-slate-300">
-                    To build or download the ready-to-run Android APK:
-                  </p>
-                  <ol className="text-xs text-slate-300 space-y-1 list-decimal list-inside">
-                    <li>Click <strong className="text-white">Export &gt; Generate APK</strong> in AI Studio</li>
-                    <li>Or run <code className="bg-slate-800 px-1 py-0.5 rounded text-sky-300">gradle assembleDebug</code></li>
-                    <li>Install on any Android 8.0+ device via ADB</li>
-                  </ol>
+                  <ul className="text-xs text-slate-400 space-y-1.5 list-disc list-inside">
+                    <li><code>GalaxyRingBLEManager.kt</code>: Protocol & GATT communication</li>
+                    <li><code>HealthConnectWriter.kt</code>: Syncs Heart, Steps, Sleep records</li>
+                    <li><code>SleepHypnogram.kt</code>: Canvas-rendered sleep stages</li>
+                    <li><code>RingScheduledService.kt</code>: Foreground sync service</li>
+                    <li><code>SleepApneaScreener.kt</code>: Overnight desaturation analyzer</li>
+                  </ul>
                 </div>
+              </div>
+
+              <div className="mt-6 p-4 rounded-xl bg-sky-950/30 border border-sky-500/30 flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-white">Generate Debug APK</p>
+                  <p className="text-xs text-sky-300">You can download the APK from the top-right Settings menu &rarr; Generate APK.</p>
+                </div>
+                <span className="text-xs font-mono px-2 py-1 rounded bg-slate-800 text-sky-400">
+                  app-debug.apk
+                </span>
               </div>
             </div>
           </div>
