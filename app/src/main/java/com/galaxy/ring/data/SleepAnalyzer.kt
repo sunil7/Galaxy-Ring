@@ -165,13 +165,13 @@ object SleepAnalyzer {
             if (deepPercent < 0.15f) {
                 tips.add("Deep sleep was below target (${(deepPercent * 100).toInt()}% vs 15–25%). Avoid caffeine, heavy food, or alcohol 3h before bed.")
             } else {
-                tips.add("Optimal deep sleep (${(deepPercent * 100).toInt()}%), effectively supporting physical restoration and muscle repair.")
+                tips.add("Healthy deep sleep proportion (${(deepPercent * 100).toInt()}%), supporting bodily rest.")
             }
 
             if (remPercent < 0.20f) {
                 tips.add("REM sleep was lower than expected (${(remPercent * 100).toInt()}% vs 20–25%). Maintain a consistent wake schedule for complete sleep cycles.")
             } else {
-                tips.add("Healthy REM sleep proportion (${(remPercent * 100).toInt()}%), aiding cognitive memory integration and emotional stability.")
+                tips.add("Healthy REM sleep proportion (${(remPercent * 100).toInt()}%), supporting natural sleep cycles.")
             }
 
             if (awakePercent > 0.10f) {

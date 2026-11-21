@@ -187,46 +187,68 @@ fun SettingsScreen(
     ) {
         item { Spacer(modifier = Modifier.height(Spacing.xs)) }
 
-        // Top Section Card: Admin / Debug (Clearly visible, single tap)
+        // 1. Screen Brightness / Ring Display (Off / Dim / Soft / Strong)
         item {
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("admin_debug_top_card"),
+                modifier = Modifier.fillMaxWidth(),
                 shape = ShapeMedium,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
             ) {
                 Column(modifier = Modifier.padding(Spacing.lg)) {
                     SectionHeader(
-                        title = "Admin & Diagnostics",
-                        subtitle = "View BLE traffic and export troubleshooting logs"
+                        title = "Screen Brightness",
+                        subtitle = "Current: ${selectedBrightness.label}"
                     )
 
                     Spacer(modifier = Modifier.height(Spacing.md))
 
-                    Button(
-                        onClick = onOpenAdmin,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("open_admin_panel_button"),
-                        shape = ShapeSmall,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.BugReport,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(Spacing.sm))
+                        ScreenBrightness.values().forEach { brightness ->
+                            val selected = selectedBrightness == brightness
+                            val chipLabel = when (brightness) {
+                                ScreenBrightness.OFF -> "Off"
+                                ScreenBrightness.DIM -> "Dim (On)"
+                                ScreenBrightness.SOFT -> "Soft (On)"
+                                ScreenBrightness.STRONG -> "Strong (On)"
+                            }
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    selectedBrightness = brightness
+                                    monitoringSettings.screenBrightness = brightness
+                                    scope.launch {
+                                        val ok = app.bleRepository.setScreenBrightness(brightness, isUserInitiated = true)
+                                        if (!ok && app.bleRepository.connectionState.value is ConnectionState.Ready) {
+                                            brightnessStatusMessage = "Ring did not confirm display change"
+                                        } else {
+                                            brightnessStatusMessage = null
+                                        }
+                                    }
+                                },
+                                label = { Text(chipLabel, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("brightness_chip_${brightness.name.lowercase()}"),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            )
+                        }
+                    }
+
+                    if (brightnessStatusMessage != null) {
+                        Spacer(modifier = Modifier.height(Spacing.sm))
                         Text(
-                            text = "Open Admin Panel",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleSmall
+                            text = brightnessStatusMessage!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("brightness_error_message")
                         )
                     }
                 }
@@ -415,74 +437,6 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            }
-        }
-
-        // 1b. Screen Brightness Section
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeMedium,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-            ) {
-                Column(modifier = Modifier.padding(Spacing.lg)) {
-                    SectionHeader(
-                        title = "Screen Brightness",
-                        subtitle = "Current: ${selectedBrightness.label}"
-                    )
-
-                    Spacer(modifier = Modifier.height(Spacing.md))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                    ) {
-                        ScreenBrightness.values().forEach { brightness ->
-                            val selected = selectedBrightness == brightness
-                            val chipLabel = when (brightness) {
-                                ScreenBrightness.OFF -> "Off"
-                                ScreenBrightness.DIM -> "Dim (On)"
-                                ScreenBrightness.SOFT -> "Soft (On)"
-                                ScreenBrightness.STRONG -> "Strong (On)"
-                            }
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    selectedBrightness = brightness
-                                    monitoringSettings.screenBrightness = brightness
-                                    scope.launch {
-                                        val ok = app.bleRepository.setScreenBrightness(brightness, isUserInitiated = true)
-                                        if (!ok && app.bleRepository.connectionState.value is ConnectionState.Ready) {
-                                            brightnessStatusMessage = "Ring did not confirm display change"
-                                        } else {
-                                            brightnessStatusMessage = null
-                                        }
-                                    }
-                                },
-                                label = { Text(chipLabel, style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("brightness_chip_${brightness.name.lowercase()}"),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                )
-                            )
-                        }
-                    }
-
-                    if (brightnessStatusMessage != null) {
-                        Spacer(modifier = Modifier.height(Spacing.sm))
-                        Text(
-                            text = brightnessStatusMessage!!,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.testTag("brightness_error_message")
-                        )
-                    }
                 }
             }
         }
@@ -953,6 +907,52 @@ fun SettingsScreen(
                             text = "View Permissions Rationale & Data Privacy",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+
+        // Advanced Section: Diagnostics & Admin (One entry point under Settings -> Advanced)
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("admin_debug_top_card"),
+                shape = ShapeMedium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            ) {
+                Column(modifier = Modifier.padding(Spacing.lg)) {
+                    SectionHeader(
+                        title = "Advanced",
+                        subtitle = "Diagnostics and troubleshooting tools"
+                    )
+
+                    Spacer(modifier = Modifier.height(Spacing.md))
+
+                    Button(
+                        onClick = onOpenAdmin,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("open_admin_panel_button"),
+                        shape = ShapeSmall,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BugReport,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(Spacing.sm))
+                        Text(
+                            text = "Open Admin Panel",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall
                         )
                     }
                 }

@@ -877,12 +877,14 @@ object Protocol {
             }
 
             // 3. Buckets starting at offset 3 (date prefix directly followed by hourly buckets)
-            sumStepBuckets(data, 3, 2, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
-            sumStepBuckets(data, 3, 2, isLE = true)?.let { if (it > 0) candidateTotals.add(it) }
-            sumStepBuckets(data, 3, 4, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
-            sumStepBuckets(data, 3, 4, isLE = true)?.let { if (it > 0) candidateTotals.add(it) }
-            if (data.size in 27..51) {
-                sumStepBuckets(data, 3, 1, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+            if (candidateTotals.isEmpty()) {
+                sumStepBuckets(data, 3, 2, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+                sumStepBuckets(data, 3, 2, isLE = true)?.let { if (it > 0) candidateTotals.add(it) }
+                sumStepBuckets(data, 3, 4, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+                sumStepBuckets(data, 3, 4, isLE = true)?.let { if (it > 0) candidateTotals.add(it) }
+                if (data.size in 27..51) {
+                    sumStepBuckets(data, 3, 1, isLE = false)?.let { if (it > 0) candidateTotals.add(it) }
+                }
             }
 
             val chosenSteps = candidateTotals.maxOrNull()
@@ -1010,7 +1012,7 @@ object Protocol {
         AppLog.i("Protocol", "parseSleepFrame: key=0x0505, flag=0x${"%02X".format(frame.flag)}, fullPayload hex: $fullHex (data bytes: ${data.size})")
 
         if (data.isEmpty() || data.all { it.toInt() == 0 }) {
-            AppLog.i("Protocol", "ring returned empty sleep page (header only)")
+            AppLog.i("Protocol", "ring empty sleep page")
             return null
         }
 

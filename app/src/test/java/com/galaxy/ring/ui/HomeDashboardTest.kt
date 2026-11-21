@@ -183,4 +183,104 @@ class HomeDashboardTest {
         // First sample (no prev) -> KEEP
         org.junit.Assert.assertFalse(shouldDropSpike(96f, null, 0L))
     }
+
+    @Test
+    fun lastNightSleepSessionFiltersOlderSessions() {
+        val cal = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.OCTOBER, 31, 10, 0, 0)
+        }
+        val nowMs = cal.timeInMillis // 2026-10-31 10:00 AM
+
+        // Older session ending on 2026-10-29 07:00 AM
+        val oct29End = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.OCTOBER, 29, 7, 0, 0)
+        }.timeInMillis
+        val oct29Session = SleepSessionEntity(
+            date = "2026-10-28",
+            startTime = oct29End - (7 * 3600_000L),
+            endTime = oct29End,
+            durationMinutes = 420L,
+            deepMinutes = 90L,
+            lightMinutes = 200L,
+            remMinutes = 100L,
+            awakeMinutes = 30L,
+            sleepScore = 80,
+            sleepEfficiency = 0.90f,
+            stagesJson = ""
+        )
+
+        // Session ending on 2026-10-31 07:00 AM (this morning)
+        val oct31End = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.OCTOBER, 31, 7, 0, 0)
+        }.timeInMillis
+        val oct31Session = SleepSessionEntity(
+            date = "2026-10-30",
+            startTime = oct31End - (8 * 3600_000L),
+            endTime = oct31End,
+            durationMinutes = 480L,
+            deepMinutes = 110L,
+            lightMinutes = 240L,
+            remMinutes = 100L,
+            awakeMinutes = 30L,
+            sleepScore = 88,
+            sleepEfficiency = 0.92f,
+            stagesJson = ""
+        )
+
+        // Case 1: DB with only 2026-10-29 session on 2026-10-31 -> home empty (null)
+        val resultOldOnly = com.galaxy.ring.data.RingHealthRepository.findLastNightSleepSession(
+            listOf(oct29Session),
+            nowMs
+        )
+        org.junit.Assert.assertNull(resultOldOnly)
+
+        // Case 2: DB with both -> picks the one ending this morning
+        val resultBoth = com.galaxy.ring.data.RingHealthRepository.findLastNightSleepSession(
+            listOf(oct29Session, oct31Session),
+            nowMs
+        )
+        org.junit.Assert.assertNotNull(resultBoth)
+        assertEquals(oct31Session.date, resultBoth?.date)
+        assertEquals(480L, resultBoth?.durationMinutes)
+
+        // Case 3: Session under 15 minutes is filtered out
+        val shortSession = oct31Session.copy(
+            startTime = oct31End - (10 * 60_000L),
+            endTime = oct31End,
+            durationMinutes = 10L
+        )
+        val resultShort = com.galaxy.ring.data.RingHealthRepository.findLastNightSleepSession(
+            listOf(shortSession),
+            nowMs
+        )
+        org.junit.Assert.assertNull(resultShort)
+    }
+
+    @Test
+    fun emptySleepFrameReturnsNullAndNoInventedSessions() {
+        val emptyFrame = com.galaxy.ring.ble.Protocol.Frame(
+            flag = com.galaxy.ring.ble.Protocol.FLAG_COMMAND,
+            key = com.galaxy.ring.ble.Protocol.KEY_SLEEP,
+            keyFlag = com.galaxy.ring.ble.Protocol.KEY_FLAG_READ,
+            data = byteArrayOf(),
+            fullPayload = byteArrayOf(0x05, 0x05, 0x10),
+            crcOk = true
+        )
+        val parsed = com.galaxy.ring.ble.Protocol.parseSleepFrame(emptyFrame)
+        org.junit.Assert.assertNull(parsed)
+
+        val zeroesFrame = com.galaxy.ring.ble.Protocol.Frame(
+            flag = com.galaxy.ring.ble.Protocol.FLAG_COMMAND,
+            key = com.galaxy.ring.ble.Protocol.KEY_SLEEP,
+            keyFlag = com.galaxy.ring.ble.Protocol.KEY_FLAG_READ,
+            data = byteArrayOf(0x00, 0x00, 0x00, 0x00),
+            fullPayload = byteArrayOf(0x05, 0x05, 0x10, 0x00, 0x00, 0x00, 0x00),
+            crcOk = true
+        )
+        val parsedZeroes = com.galaxy.ring.ble.Protocol.parseSleepFrame(zeroesFrame)
+        org.junit.Assert.assertNull(parsedZeroes)
+    }
 }

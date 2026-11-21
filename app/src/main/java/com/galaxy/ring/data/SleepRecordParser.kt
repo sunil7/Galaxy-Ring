@@ -204,7 +204,7 @@ val SleepSession.isPartial: Boolean
         val cal = Calendar.getInstance().apply { timeInMillis = startTime }
         val startHour = cal.get(Calendar.HOUR_OF_DAY)
         val totalMinutes = durationMinutes
-        return startHour > 22 || startHour < 4 || totalMinutes < 240
+        return startHour < 4 || totalMinutes < 240
     }
 
 /** Real segments saved for this night (empty when the night was saved before segments were stored). */

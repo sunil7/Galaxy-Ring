@@ -467,6 +467,44 @@ class RingHealthRepository(private val context: Context) {
     fun getLatestSleepSession(): Flow<SleepSessionEntity?> =
         sleepDao.getRecentSleepSessions(1).map { it.firstOrNull() }
 
+    /**
+     * P0-SLEEP: Among sessions with endTime >= start of local yesterday 00:00,
+     * picks max endTime; requires duration >= 15 min; else null.
+     */
+    fun getLastNightSleepSession(nowMs: Long = System.currentTimeMillis()): Flow<SleepSessionEntity?> =
+        getAllSleepSessions().map { sessions ->
+            findLastNightSleepSession(sessions, nowMs)
+        }
+
+    companion object {
+        /**
+         * Pure helper for P0-SLEEP logic:
+         * Filters sessions with endTime >= start of local yesterday 00:00 and duration >= 15 min,
+         * picking the session with the maximum endTime, or returning null if none qualify.
+         */
+        fun findLastNightSleepSession(
+            sessions: List<SleepSessionEntity>,
+            nowMs: Long = System.currentTimeMillis()
+        ): SleepSessionEntity? {
+            val cal = Calendar.getInstance().apply {
+                timeInMillis = nowMs
+                add(Calendar.DAY_OF_YEAR, -1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val startOfYesterday = cal.timeInMillis
+
+            return sessions
+                .filter { session ->
+                    session.endTime >= startOfYesterday &&
+                        (session.durationMinutes >= 15 || (session.endTime - session.startTime) >= 15 * 60_000L)
+                }
+                .maxByOrNull { it.endTime }
+        }
+    }
+
     suspend fun saveManualSleepSession(dateStr: String, startTime: Long, endTime: Long): Long {
         val durationMinutes = ((endTime - startTime) / 60000L).coerceAtLeast(30L)
         // Delete any existing session for this date to avoid duplicate records

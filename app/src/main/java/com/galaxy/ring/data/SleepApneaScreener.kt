@@ -151,7 +151,7 @@ object SleepApneaScreener {
         when {
             lowestSpo2 < 88f -> {
                 riskScore += 3
-                bullets.add("Low nocturnal SpO₂ nadir recorded at ${lowestSpo2.toInt()}% (clinical concern when <88%).")
+                bullets.add("Low nocturnal SpO₂ nadir recorded at ${lowestSpo2.toInt()}% (unusual when <88%).")
             }
             lowestSpo2 < 92f -> {
                 riskScore += 2

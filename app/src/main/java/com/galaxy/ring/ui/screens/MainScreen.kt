@@ -426,9 +426,9 @@ fun DeviceDashboard(
 
     val todayDateStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val todayStepsEntity by repo.getDailySteps(todayDateStr).collectAsState(initial = null)
+    val lastNightSleepEntity by repo.getLastNightSleepSession().collectAsState(initial = null)
     val latestHrEntity by repo.getLatestHeartRate().collectAsState(initial = null)
     val latestSpo2Entity by repo.getLatestSpo2().collectAsState(initial = null)
-    val latestSleepEntity by repo.getLatestSleepSession().collectAsState(initial = null)
 
     val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.US) }
 
@@ -454,7 +454,7 @@ fun DeviceDashboard(
         // 2. Section Header
         item {
             SectionHeader(
-                title = "Today's Summary",
+                title = "Today",
                 subtitle = "Biometric readings synced from Galaxy Ring"
             )
         }
@@ -486,7 +486,35 @@ fun DeviceDashboard(
             }
         }
 
-        // 3. Last HR Card
+        // 4. Sleep Last Night Card (P0-SLEEP: uses getLastNightSleepSession() ONLY)
+        item {
+            val sleepSession = lastNightSleepEntity
+            if (sleepSession != null && sleepSession.endTime > sleepSession.startTime) {
+                val durationMs = sleepSession.endTime - sleepSession.startTime
+                val totalMinutes = if (durationMs > 0) durationMs / 60000L else sleepSession.durationMinutes
+                val hours = (totalMinutes / 60).toInt()
+                val mins = (totalMinutes % 60).toInt()
+                val scoreSub = if (sleepSession.sleepScore > 0) "Score: ${sleepSession.sleepScore} • Last night" else "Last night"
+                MetricCard(
+                    title = "Sleep",
+                    value = "${hours}h ${mins}m",
+                    unit = "",
+                    subtitle = scoreSub,
+                    icon = Icons.Default.Nightlight,
+                    accentColor = ElectricViolet,
+                    onClick = onNavigateToSleep,
+                    testTag = "home_sleep_card"
+                )
+            } else {
+                EmptyState(
+                    message = "No sleep for last night · Wear overnight, then Sync",
+                    icon = Icons.Default.Nightlight,
+                    testTag = "home_sleep_empty"
+                )
+            }
+        }
+
+        // 5. Heart Rate Card (latest)
         item {
             val hrBpm = latestHrEntity?.bpm ?: snapshot.latestHeartRate?.bpm
             val hrTimestamp = latestHrEntity?.timestamp ?: snapshot.latestHeartRate?.timestamp
@@ -512,7 +540,7 @@ fun DeviceDashboard(
             }
         }
 
-        // 4. Last SpO2 Card
+        // 6. Blood Oxygen Card (latest if any)
         item {
             val rawSpo2 = latestSpo2Entity?.percentage ?: snapshot.latestOxygenSaturation?.percentage
             val spo2Val = rawSpo2?.takeIf { it in 70f..100f }
@@ -539,47 +567,6 @@ fun DeviceDashboard(
             }
         }
 
-        // 5. Last Sleep Card
-        item {
-            val sleepSession = latestSleepEntity
-            if (sleepSession != null && sleepSession.endTime > sleepSession.startTime) {
-                val durationMs = sleepSession.endTime - sleepSession.startTime
-                val hours = (durationMs / 3600000L).toInt()
-                val mins = ((durationMs % 3600000L) / 60000L).toInt()
-                val scoreSub = if (sleepSession.sleepScore > 0) "Score: ${sleepSession.sleepScore} • ${sleepSession.date}" else sleepSession.date
-                MetricCard(
-                    title = "Sleep",
-                    value = "${hours}h ${mins}m",
-                    unit = "",
-                    subtitle = scoreSub,
-                    icon = Icons.Default.Nightlight,
-                    accentColor = ElectricViolet,
-                    onClick = onNavigateToSleep,
-                    testTag = "home_sleep_card"
-                )
-            } else if (snapshot.latestSleep != null && snapshot.latestSleep.endTime > snapshot.latestSleep.startTime) {
-                val durationMs = snapshot.latestSleep.endTime - snapshot.latestSleep.startTime
-                val hours = (durationMs / 3600000L).toInt()
-                val mins = ((durationMs % 3600000L) / 60000L).toInt()
-                MetricCard(
-                    title = "Sleep",
-                    value = "${hours}h ${mins}m",
-                    unit = "",
-                    subtitle = "Recent session",
-                    icon = Icons.Default.Nightlight,
-                    accentColor = ElectricViolet,
-                    onClick = onNavigateToSleep,
-                    testTag = "home_sleep_card"
-                )
-            } else {
-                EmptyState(
-                    message = "No sleep recorded yet",
-                    icon = Icons.Default.Nightlight,
-                    testTag = "home_sleep_empty"
-                )
-            }
-        }
-
         item { Spacer(modifier = Modifier.height(24.dp)) }
     }
 }
@@ -595,6 +582,7 @@ fun RingStatusPill(
 ) {
     val isConnected = connectionState is ConnectionState.Ready || connectionState is ConnectionState.Connected
     val isConnecting = connectionState is ConnectionState.Connecting || connectionState is ConnectionState.Scanning
+    val trustedBattery = batteryPercentage?.takeIf { it in 1..100 }
 
     Card(
         modifier = modifier
@@ -617,6 +605,28 @@ fun RingStatusPill(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 when {
+                    isSyncing -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Syncing",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (trustedBattery != null) {
+                                Text(
+                                    text = " • $trustedBattery%",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                     isConnected -> {
                         Box(
                             modifier = Modifier
@@ -626,14 +636,14 @@ fun RingStatusPill(
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Galaxy Ring",
+                                text = "Connected",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            if (batteryPercentage != null) {
+                            if (trustedBattery != null) {
                                 Text(
-                                    text = " • $batteryPercentage%",
+                                    text = " • $trustedBattery%",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -644,10 +654,10 @@ fun RingStatusPill(
                         CircularProgressIndicator(
                             modifier = Modifier.size(12.dp),
                             strokeWidth = 2.dp,
-                            color = CyberCyan
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Connecting to Galaxy Ring...",
+                            text = "Connecting...",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -660,7 +670,7 @@ fun RingStatusPill(
                                 .background(Color(0xFF64748B))
                         )
                         Text(
-                            text = "Galaxy Ring • Disconnected",
+                            text = "Disconnected",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -679,8 +689,8 @@ fun RingStatusPill(
                             .testTag("home_sync_cta"),
                         shape = RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = CyberCyan,
-                            contentColor = Color(0xFF021B2D)
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
@@ -688,7 +698,7 @@ fun RingStatusPill(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
                                 strokeWidth = 2.dp,
-                                color = Color(0xFF021B2D)
+                                color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
@@ -722,8 +732,8 @@ fun RingStatusPill(
                             .testTag("home_connect_cta"),
                         shape = RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = CyberCyan,
-                            contentColor = Color(0xFF021B2D)
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) {
@@ -1362,7 +1372,7 @@ fun HrvCard(
                     )
                 }
                 Text(
-                    text = "RMSSD / ms",
+                    text = "HRV / ms",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

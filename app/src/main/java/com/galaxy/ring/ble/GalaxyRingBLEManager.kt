@@ -616,7 +616,7 @@ class GalaxyRingBLEManager(
                 val hex = frame.fullPayload.joinToString(" ") { "%02X".format(it) }
                 AppLog.i(tag, "0x0505 Sleep RX: $hex")
                 if (frame.data.isEmpty() || frame.data.all { it.toInt() == 0 }) {
-                    AppLog.i(tag, "ring returned empty sleep page (header only)")
+                    AppLog.i(tag, "ring empty sleep page")
                     return@launch
                 }
                 val sleep = Protocol.parseSleepFrame(frame)
@@ -1134,7 +1134,7 @@ class GalaxyRingBLEManager(
 
             // Empty or all zeroes indicates end of sleep history / empty header-only page
             if (reply.data.isEmpty() || reply.data.all { it.toInt() == 0 }) {
-                AppLog.i(tag, "ring returned empty sleep page (header only)")
+                AppLog.i(tag, "ring empty sleep page")
                 if (pageNum == 1 && importedSessions.isEmpty()) {
                     // Try one alternate READ shape (with date range) AFTER empty header-only reply
                     val cal = Calendar.getInstance()
@@ -1155,7 +1155,7 @@ class GalaxyRingBLEManager(
                         val altRxHex = altReply.fullPayload.joinToString(" ") { "%02X".format(it) }
                         AppLog.i(tag, "Alternate 0x0505 READ RX: $altRxHex (data bytes: ${altReply.data.size})")
                         if (altReply.data.isEmpty() || altReply.data.all { it.toInt() == 0 }) {
-                            AppLog.i(tag, "ring returned empty sleep page (header only) on alternate READ shape. Stopping.")
+                            AppLog.i(tag, "ring empty sleep page on alternate READ shape. Stopping.")
                         } else {
                             val session = Protocol.parseSleepFrame(altReply)
                             if (session != null) {
