@@ -441,21 +441,27 @@ fun SettingsScreen(
                     ) {
                         ScreenBrightness.values().forEach { brightness ->
                             val selected = selectedBrightness == brightness
+                            val chipLabel = when (brightness) {
+                                ScreenBrightness.OFF -> "Off"
+                                ScreenBrightness.DIM -> "Dim (On)"
+                                ScreenBrightness.SOFT -> "Soft (On)"
+                                ScreenBrightness.STRONG -> "Strong (On)"
+                            }
                             FilterChip(
                                 selected = selected,
                                 onClick = {
                                     selectedBrightness = brightness
                                     monitoringSettings.screenBrightness = brightness
                                     scope.launch {
-                                        val ok = app.bleRepository.setScreenBrightness(brightness)
+                                        val ok = app.bleRepository.setScreenBrightness(brightness, isUserInitiated = true)
                                         if (!ok && app.bleRepository.connectionState.value is ConnectionState.Ready) {
-                                            brightnessStatusMessage = "No response from ring for brightness command — export Admin logs"
+                                            brightnessStatusMessage = "Ring did not confirm display change"
                                         } else {
                                             brightnessStatusMessage = null
                                         }
                                     }
                                 },
-                                label = { Text(brightness.label, style = MaterialTheme.typography.labelSmall) },
+                                label = { Text(chipLabel, style = MaterialTheme.typography.labelSmall) },
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("brightness_chip_${brightness.name.lowercase()}"),
@@ -473,7 +479,8 @@ fun SettingsScreen(
                             text = brightnessStatusMessage!!,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("brightness_error_message")
                         )
                     }
                 }

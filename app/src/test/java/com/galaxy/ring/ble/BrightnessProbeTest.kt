@@ -19,9 +19,14 @@ class BrightnessProbeTest {
 
     @Test
     fun payloadShapesCarryTheLevel() {
+        // Primary command path (SHAPE_LEVEL_ONLY): Off -> 0x00, On (Dim/Soft/Strong) -> 0x01
         assertArrayEquals(
-            byteArrayOf(0x02),
+            byteArrayOf(0x01),
             BrightnessProbe.payload(BrightnessProbe.SHAPE_LEVEL_ONLY, ScreenBrightness.SOFT)
+        )
+        assertArrayEquals(
+            byteArrayOf(0x00),
+            BrightnessProbe.payload(BrightnessProbe.SHAPE_LEVEL_ONLY, ScreenBrightness.OFF)
         )
         assertArrayEquals(
             byteArrayOf(0x01, 0x03),
@@ -35,12 +40,12 @@ class BrightnessProbeTest {
 
     @Test
     fun commandIsAValidRwfitFrame() {
-        val candidate = BrightnessProbe.Candidate(0x0208, BrightnessProbe.SHAPE_LEVEL_ONLY)
-        val bytes = BrightnessProbe.buildCommand(candidate, ScreenBrightness.DIM)
+        val candidate = BrightnessProbe.Candidate(0x0285, BrightnessProbe.SHAPE_LEVEL_ONLY)
+        val bytes = BrightnessProbe.buildCommand(candidate, ScreenBrightness.OFF)
         val frame = Protocol.parseFramesFromStream(bytes).first[0]
-        assertEquals(0x0208, frame.key)
+        assertEquals(0x0285, frame.key)
         assertEquals(Protocol.KEY_FLAG_WRITE, frame.keyFlag)
-        assertArrayEquals(byteArrayOf(0x01), frame.data)
+        assertArrayEquals(byteArrayOf(0x00), frame.data)
         assertTrue(frame.crcOk)
         assertTrue(BrightnessProbe.isResponseFor(frame, candidate))
     }
@@ -64,14 +69,14 @@ class BrightnessProbeTest {
 
     @Test
     fun ackOnlyResponseIsNotConfirmed() {
-        val candidate = BrightnessProbe.Candidate(0x0208, BrightnessProbe.SHAPE_LEVEL_ONLY)
-        // Ring ACK with flag 0x11 and empty data (e.g. "02 08 00")
+        val candidate = BrightnessProbe.Candidate(0x0285, BrightnessProbe.SHAPE_LEVEL_ONLY)
+        // Ring ACK with flag 0x11 and empty data (e.g. "02 85 00")
         val ackFrame = Protocol.Frame(
             flag = Protocol.FLAG_ACK,
-            key = 0x0208,
+            key = 0x0285,
             keyFlag = Protocol.KEY_FLAG_WRITE,
             data = byteArrayOf(),
-            fullPayload = byteArrayOf(0x02, 0x08, 0x00),
+            fullPayload = byteArrayOf(0x02, 0x85.toByte(), 0x00),
             crcOk = true
         )
         assertFalse(BrightnessProbe.isConfirmedResponse(ackFrame, candidate))
@@ -93,13 +98,35 @@ class BrightnessProbeTest {
     }
 
     @Test
+    fun knownBad0x0208NeverConfirmed() {
+        val candidate = BrightnessProbe.Candidate(0x0208, BrightnessProbe.SHAPE_LEVEL_ONLY)
+        val statusFrame = Protocol.Frame(
+            flag = Protocol.FLAG_COMMAND,
+            key = 0x0208,
+            keyFlag = Protocol.KEY_FLAG_WRITE,
+            data = byteArrayOf(0x01),
+            fullPayload = byteArrayOf(0x02, 0x08, 0x00, 0x01),
+            crcOk = true
+        )
+        assertFalse(BrightnessProbe.isConfirmedResponse(statusFrame, candidate))
+    }
+
+    @Test
     fun describeLogsKeyShapeLevelAndPayload() {
-        val text = BrightnessProbe.describe(
+        val textOff = BrightnessProbe.describe(
+            BrightnessProbe.Candidate(0x0285, BrightnessProbe.SHAPE_LEVEL_ONLY),
+            ScreenBrightness.OFF
+        )
+        assertTrue(textOff.contains("key=0x0285"))
+        assertTrue(textOff.contains("level=0"))
+        assertTrue(textOff.contains("payload=[00]"))
+
+        val textOn = BrightnessProbe.describe(
             BrightnessProbe.Candidate(0x0285, BrightnessProbe.SHAPE_LEVEL_ONLY),
             ScreenBrightness.SOFT
         )
-        assertTrue(text.contains("key=0x0285"))
-        assertTrue(text.contains("level=2"))
-        assertTrue(text.contains("payload=[02]"))
+        assertTrue(textOn.contains("key=0x0285"))
+        assertTrue(textOn.contains("level=2"))
+        assertTrue(textOn.contains("payload=[01]"))
     }
 }

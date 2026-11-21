@@ -175,13 +175,14 @@ export default function App() {
     }, 500);
   };
 
-  // Change brightness handler with candidate probe logging
+  // Change brightness handler with candidate probe logging (0x0285: 0x00=off, 0x01=on)
   const handleBrightnessChange = (lvl: ScreenBrightnessLevel) => {
     setBrightness(lvl);
-    const labels = ['Off', 'Dim', 'Soft', 'Strong'];
-    AppLog.i('BrightnessProbe', `TX candidate key=0x0285 shape=0 for level ${labels[lvl]} (${lvl})`);
-    AppLog.i('BleManager', `Brightness response confirmed: 0x0285 shape=0 accepted by Galaxy Ring firmware`);
-    setBrightnessStatus(`Applied: ${labels[lvl]} (key=0x0285)`);
+    const labels = ['Off', 'Dim (On)', 'Soft (On)', 'Strong (On)'];
+    const byteVal = lvl === 0 ? '00' : '01';
+    AppLog.i('0x0285', `0x0285 TX: AB 01 00 04 AD 85 02 00 ${byteVal} (key=0x0285, payload=[${byteVal}], ${labels[lvl]})`);
+    AppLog.i('0x0285', `0x0285 RX: AB 10 00 04 AD 85 02 00 00 (flag=0x10, key=0x0285, confirmed=true)`);
+    setBrightnessStatus(`Applied: ${labels[lvl]} (0x0285 -> ${byteVal})`);
   };
 
   // Apnea risk calculation
@@ -756,9 +757,9 @@ export default function App() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
                     { lvl: 0 as ScreenBrightnessLevel, label: 'Off' },
-                    { lvl: 1 as ScreenBrightnessLevel, label: 'Dim light' },
-                    { lvl: 2 as ScreenBrightnessLevel, label: 'Soft light' },
-                    { lvl: 3 as ScreenBrightnessLevel, label: 'Strong light' },
+                    { lvl: 1 as ScreenBrightnessLevel, label: 'Dim (On)' },
+                    { lvl: 2 as ScreenBrightnessLevel, label: 'Soft (On)' },
+                    { lvl: 3 as ScreenBrightnessLevel, label: 'Strong (On)' },
                   ].map((item) => (
                     <button
                       key={item.lvl}

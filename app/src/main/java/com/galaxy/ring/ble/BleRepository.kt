@@ -128,6 +128,8 @@ class BleRepository(
         get() = isUserDisconnect
 
     private var mtuFallbackRunnable: Runnable? = null
+    private var userChangedBrightnessThisSession = false
+    private var lastBrightnessCommandConfirmed = false
 
     /**
      * Checks if all required runtime Bluetooth permissions are granted.
@@ -505,16 +507,20 @@ class BleRepository(
                 _connectionState.value = ConnectionState.Ready(device, rxTotal)
                 AppLog.i(tagBle, "Galaxy Ring marked READY. Total RX frames since connect: $rxTotal")
 
-                // Re-apply brightness setting after each successful init ONLY if command is confirmed
+                // Re-apply brightness setting after each successful init ONLY if user changed setting this session AND last command was confirmed
                 scope.launch {
                     delay(300)
-                    val settings = MonitoringSettings(context)
-                    val confirmedKey = settings.brightnessKey
-                    if (confirmedKey != null) {
-                        AppLog.i(tagBle, "Re-applying confirmed screen brightness ${settings.screenBrightness.label} on READY (key=0x${"%04X".format(confirmedKey)})")
-                        setScreenBrightness(settings.screenBrightness)
+                    if (userChangedBrightnessThisSession && lastBrightnessCommandConfirmed) {
+                        val settings = MonitoringSettings(context)
+                        val confirmedKey = settings.brightnessKey
+                        if (confirmedKey != null) {
+                            AppLog.i(tagBle, "Re-applying confirmed screen brightness ${settings.screenBrightness.label} on READY (key=0x${"%04X".format(confirmedKey)})")
+                            setScreenBrightness(settings.screenBrightness, isUserInitiated = false)
+                        } else {
+                            AppLog.d(tagBle, "Skipping auto-apply brightness on READY: no confirmed cached key.")
+                        }
                     } else {
-                        AppLog.d(tagBle, "Skipping auto-apply brightness on READY: brightness command is unconfirmed. Will not probe or auto-force Off.")
+                        AppLog.d(tagBle, "Skipping auto-apply brightness on READY: setting not changed this session or unconfirmed.")
                     }
                 }
 
@@ -1157,7 +1163,7 @@ class BleRepository(
         }
     }
 
-    suspend fun setScreenBrightness(brightness: ScreenBrightness): Boolean {
+    suspend fun setScreenBrightness(brightness: ScreenBrightness, isUserInitiated: Boolean = true): Boolean {
         val settings = MonitoringSettings(context)
         settings.screenBrightness = brightness
         val gatt = currentGatt
@@ -1182,15 +1188,23 @@ class BleRepository(
             settings.brightnessKey = confirmedCandidate.key
             settings.brightnessShape = confirmedCandidate.shape
             healthRepository.isRingDisplayEnabled = (brightness != ScreenBrightness.OFF)
+            if (isUserInitiated) {
+                userChangedBrightnessThisSession = true
+            }
+            lastBrightnessCommandConfirmed = true
             AppLog.i(tagBle, "Screen brightness set to ${brightness.label} (confirmed key=0x${"%04X".format(confirmedCandidate.key)}, shape=${confirmedCandidate.shape})")
             true
         } else {
             // Clear any cached key that failed to produce a confirmed response
             if (settings.brightnessKey != null) {
                 AppLog.w(tagBle, "Clearing cached brightnessKey 0x${"%04X".format(settings.brightnessKey!!)} as display change was unconfirmed")
-                settings.clearBrightnessCache()
             }
-            AppLog.w(tagBle, "Screen brightness display change is unconfirmed (ring returned only ACK-empty or no response)")
+            settings.clearBrightnessCache()
+            if (isUserInitiated) {
+                userChangedBrightnessThisSession = true
+            }
+            lastBrightnessCommandConfirmed = false
+            AppLog.w(tagBle, "Ring did not confirm display change: display change is unconfirmed (ring returned only ACK-empty or no response)")
             false
         }
     }
@@ -1203,7 +1217,7 @@ class BleRepository(
         } else {
             ScreenBrightness.OFF
         }
-        return setScreenBrightness(targetBrightness)
+        return setScreenBrightness(targetBrightness, isUserInitiated = true)
     }
 
     /**

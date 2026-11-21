@@ -13,6 +13,8 @@ import com.galaxy.ring.data.ScreenBrightness
  */
 object BrightnessProbe {
 
+    const val BLE_KEY_SCREEN_CONTROL = 0x0285
+
     val CANDIDATE_KEYS: List<Int> = listOf(0x0285, 0x0208, 0x0266, 0x0306, 0x0307)
 
     const val SHAPE_LEVEL_ONLY = 0
@@ -40,12 +42,19 @@ object BrightnessProbe {
         return listOf(cached) + all.filter { it != cached }
     }
 
+    /**
+     * Primary command path for Off/On: key 0x0285, WRITE, payload single byte 0x00 (off) or 0x01 (on).
+     * For SHAPE_LEVEL_ONLY (shape 0): Off -> 0x00, Dim/Soft/Strong -> 0x01 (on).
+     * For SHAPE_ON_PLUS_LEVEL (shape 1): Off -> [0x00, 0x00], On -> [0x01, level].
+     */
     fun payload(shape: Int, brightness: ScreenBrightness): ByteArray = when (shape) {
         SHAPE_ON_PLUS_LEVEL -> byteArrayOf(
             (if (brightness == ScreenBrightness.OFF) 0 else 1).toByte(),
-            brightness.level.toByte()
+            (if (brightness == ScreenBrightness.OFF) 0 else brightness.level).toByte()
         )
-        else -> byteArrayOf(brightness.level.toByte())
+        else -> byteArrayOf(
+            (if (brightness == ScreenBrightness.OFF) 0x00 else 0x01).toByte()
+        )
     }
 
     fun buildCommand(candidate: Candidate, brightness: ScreenBrightness): ByteArray =
@@ -61,13 +70,14 @@ object BrightnessProbe {
 
     /**
      * Checks if a frame carries a strong confirmation for the brightness candidate:
-     * - Must match candidate key and not be a known-bad key.
-     * - Ring ACK (flag 0x11) with empty/minimal data is NOT sufficient to cache or confirm a key.
+     * - Must match candidate key.
+     * - 0x0208 is known-bad; never count as success or confirm.
+     * - Ring ACK (flag 0x11 or empty payload) must NOT count as success.
      * - Requires a stronger signal: non-empty status payload or explicit success byte (data.isNotEmpty()).
      */
     fun isConfirmedResponse(frame: Protocol.Frame, candidate: Candidate): Boolean {
         if (frame.key != candidate.key) return false
-        if (isKnownBadKey(frame.key)) return false
+        if (isKnownBadKey(frame.key) || frame.key == 0x0208) return false
         if (frame.flag == Protocol.FLAG_ACK && frame.data.isEmpty()) return false
         if (frame.data.isEmpty()) return false
         return true

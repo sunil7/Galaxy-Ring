@@ -471,6 +471,11 @@ class GalaxyRingBLEManager(
                     handleSleepFrame(frame)
                 }
 
+                // 1d. Log 0x0285 Display RX
+                if (frame.key == BrightnessProbe.BLE_KEY_SCREEN_CONTROL) {
+                    AppLog.i(tag, "0x0285 RX Frame: $payloadHex [flag=0x%02X, keyFlag=0x%02X, dataLen=%d]".format(frame.flag, frame.keyFlag, frame.data.size))
+                }
+
                 // 1d. Workout / Sport history (Key 0x0506 - KEY_WORKOUT)
                 if (frame.key == Protocol.KEY_WORKOUT) {
                     handleWorkoutFrame(frame)
@@ -1000,9 +1005,28 @@ class GalaxyRingBLEManager(
         val candidates = BrightnessProbe.orderedCandidates(cachedKey, cachedShape)
         var sawAckOnly = false
         for (candidate in candidates) {
-            AppLog.i(tag, BrightnessProbe.describe(candidate, brightness))
+            if (BrightnessProbe.isKnownBadKey(candidate.key)) {
+                AppLog.d(tag, "Skipping known-bad candidate key 0x${"%04X".format(candidate.key)}")
+                continue
+            }
             val cmd = BrightnessProbe.buildCommand(candidate, brightness)
+            val txHex = cmd.joinToString(" ") { "%02X".format(it) }
+            if (candidate.key == BrightnessProbe.BLE_KEY_SCREEN_CONTROL) {
+                AppLog.i(tag, "0x0285 TX: $txHex (${BrightnessProbe.describe(candidate, brightness)})")
+            } else {
+                AppLog.i(tag, BrightnessProbe.describe(candidate, brightness))
+            }
             val reply = executeCommand(gatt, cmd, candidate.key, timeoutMs = 2500L, maxRetries = 1)
+            if (candidate.key == BrightnessProbe.BLE_KEY_SCREEN_CONTROL) {
+                if (reply != null) {
+                    val rxHex = reply.fullPayload.joinToString(" ") { "%02X".format(it) }
+                    AppLog.i(tag, "0x0285 RX: $rxHex (flag=0x%02X, key=0x%04X, dataLen=%d, confirmed=%b)".format(
+                        reply.flag, reply.key, reply.data.size, BrightnessProbe.isConfirmedResponse(reply, candidate)
+                    ))
+                } else {
+                    AppLog.w(tag, "0x0285 RX: <timeout / no response from ring>")
+                }
+            }
             if (reply != null && reply.key == candidate.key) {
                 val hex = reply.fullPayload.joinToString(" ") { "%02X".format(it) }
                 if (BrightnessProbe.isConfirmedResponse(reply, candidate)) {
@@ -1015,9 +1039,9 @@ class GalaxyRingBLEManager(
             }
         }
         if (sawAckOnly) {
-            AppLog.w(tag, "Brightness probe completed: ring answered with ACK-only, display change is unconfirmed")
+            AppLog.w(tag, "Ring did not confirm display change: ring answered with ACK-only")
         } else {
-            AppLog.w(tag, "no RX for any brightness candidate")
+            AppLog.w(tag, "Ring did not confirm display change: no RX for any brightness candidate")
         }
         return null
     }
