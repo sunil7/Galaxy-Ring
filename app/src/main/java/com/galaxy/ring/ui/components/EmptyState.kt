@@ -1,6 +1,8 @@
 package com.galaxy.ring.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -18,12 +21,17 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.galaxy.ring.ui.theme.ShapeSmall
@@ -41,6 +49,7 @@ import com.galaxy.ring.ui.theme.Spacing
  * @param iconContentDescription Optional content description for the icon. Defaults to null (intentional decorative icon).
  * @param actionLabel Optional text label for the primary call-to-action button.
  * @param onAction Optional click callback for the action button.
+ * @param onClick Optional click callback for the entire card when no explicit action button is needed.
  * @param testTag Optional test tag for automated testing.
  */
 @Composable
@@ -51,22 +60,40 @@ fun EmptyState(
     iconContentDescription: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
     testTag: String? = null
 ) {
+    val cardModifier = modifier
+        .fillMaxWidth()
+        .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+        .then(
+            if (onClick != null) {
+                Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(ShapeSmall)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(),
+                        role = Role.Button,
+                        onClick = onClick
+                    )
+            } else {
+                Modifier
+            }
+        )
+
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        modifier = cardModifier,
         shape = ShapeSmall,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.md, vertical = Spacing.sm + 2.dp),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -79,22 +106,22 @@ fun EmptyState(
                         imageVector = icon,
                         contentDescription = iconContentDescription, // null is intentional for decorative illustration
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .padding(end = Spacing.xxs + 2.dp)
+                        modifier = Modifier.size(18.dp)
                     )
+                    Spacer(modifier = Modifier.width(Spacing.sm))
                 }
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
             if (actionLabel != null && onAction != null) {
-                Spacer(modifier = Modifier.height(Spacing.xs + 2.dp))
+                Spacer(modifier = Modifier.height(Spacing.sm))
                 Button(
                     onClick = onAction,
                     colors = ButtonDefaults.buttonColors(
@@ -102,12 +129,12 @@ fun EmptyState(
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     shape = ShapeSmall,
-                    contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
+                    contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
                     modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Text(
                         text = actionLabel,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

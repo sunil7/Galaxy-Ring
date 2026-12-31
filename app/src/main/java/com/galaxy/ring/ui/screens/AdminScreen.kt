@@ -746,16 +746,18 @@ fun AdminScreen(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("admin_copy_all_logs_button"),
                                 shape = ShapeSmall,
-                                colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
                                     contentDescription = null,
-                                    tint = Color(0xFF0F172A),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(Spacing.sm))
-                                Text("Copy All Logs", color = Color(0xFF0F172A), fontWeight = FontWeight.Bold)
+                                Text("Copy All Logs", fontWeight = FontWeight.Bold)
                             }
 
                             Button(
@@ -886,8 +888,8 @@ fun AdminScreen(
                                         .defaultMinSize(minHeight = 48.dp)
                                         .testTag("admin_filter_chip_${f.lowercase()}"),
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = CyberCyan,
-                                        selectedLabelColor = Color(0xFF0F172A)
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                                     )
                                 )
                             }

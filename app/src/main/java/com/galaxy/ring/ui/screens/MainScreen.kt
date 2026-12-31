@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,6 +66,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -102,6 +104,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.MonitorHeart
@@ -127,6 +130,8 @@ import com.galaxy.ring.ui.theme.CyberCyan
 import com.galaxy.ring.ui.theme.ElectricViolet
 import com.galaxy.ring.ui.theme.NeonEmerald
 import com.galaxy.ring.ui.theme.RosePulse
+import com.galaxy.ring.ui.theme.Spacing
+import com.galaxy.ring.ui.theme.semanticColors
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -232,34 +237,49 @@ fun MainScreen(
             )
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
-                val items = listOf(
-                    Triple(0, "Home", Icons.Default.Home),
-                    Triple(1, "Sleep", Icons.Default.Nightlight),
-                    Triple(2, "Heart", Icons.Default.Favorite),
-                    Triple(3, "Activity", Icons.AutoMirrored.Filled.DirectionsWalk),
-                    Triple(4, "More", Icons.Default.MoreHoriz)
+            Column {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
                 )
-
-                items.forEach { (index, title, icon) ->
-                    val isSelected = selectedTab == index
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(imageVector = icon, contentDescription = title) },
-                        label = { Text(title) },
-                        modifier = Modifier.testTag("nav_${title.lowercase()}"),
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color(0xFF0F172A),
-                            selectedTextColor = CyberCyan,
-                            indicatorColor = CyberCyan,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    val items = listOf(
+                        Triple(0, "Home", Icons.Default.Home),
+                        Triple(1, "Sleep", Icons.Default.Nightlight),
+                        Triple(2, "Heart", Icons.Default.Favorite),
+                        Triple(3, "Activity", Icons.AutoMirrored.Filled.DirectionsWalk),
+                        Triple(4, "More", Icons.Default.MoreHoriz)
                     )
+
+                    items.forEach { (index, title, icon) ->
+                        val isSelected = selectedTab == index
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = { selectedTab = index },
+                            icon = { Icon(imageVector = icon, contentDescription = null) },
+                            label = {
+                                Text(
+                                    text = title,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                )
+                            },
+                            modifier = Modifier.testTag("nav_${title.lowercase()}"),
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
                 }
             }
         },
@@ -431,14 +451,15 @@ fun DeviceDashboard(
     val latestSpo2Entity by repo.getLatestSpo2().collectAsState(initial = null)
 
     val timeFormatter = remember { SimpleDateFormat("h:mm a", Locale.US) }
+    val semantic = MaterialTheme.semanticColors
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
-        item { Spacer(modifier = Modifier.height(4.dp)) }
+        item { Spacer(modifier = Modifier.height(Spacing.xs)) }
 
         // 1. Status Pill with primary CTA (Connect or Sync)
         item {
@@ -464,23 +485,45 @@ fun DeviceDashboard(
             val stepCount = todayStepsEntity?.steps ?: snapshot.steps.totalSteps
             val calories = todayStepsEntity?.caloriesKcal ?: snapshot.steps.caloriesKcal
             val distanceM = todayStepsEntity?.distanceMeters ?: snapshot.steps.distanceMeters
+            val stepGoal = 10_000L
 
             if (stepCount > 0L) {
                 val distKm = String.format(Locale.US, "%.1f", distanceM / 1000.0)
+                val progress = (stepCount.toFloat() / stepGoal.toFloat()).coerceIn(0f, 1f)
+                val progressPct = ((stepCount * 100L) / stepGoal).coerceAtMost(999L)
                 MetricCard(
                     title = "Steps",
                     value = NumberFormat.getIntegerInstance().format(stepCount),
                     unit = "steps",
                     subtitle = "Goal: 10,000 • $calories kcal • $distKm km",
                     icon = Icons.AutoMirrored.Filled.DirectionsWalk,
-                    accentColor = CyberCyan,
+                    accentColor = semantic.success,
                     onClick = onNavigateToActivity,
-                    testTag = "home_steps_card"
+                    testTag = "home_steps_card",
+                    footerContent = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                                color = semantic.success,
+                                trackColor = semantic.success.copy(alpha = 0.16f)
+                            )
+                            Text(
+                                text = "$progressPct% of daily goal",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 )
             } else {
                 EmptyState(
                     message = "No steps recorded today",
                     icon = Icons.AutoMirrored.Filled.DirectionsWalk,
+                    onClick = onNavigateToActivity,
                     testTag = "home_steps_empty"
                 )
             }
@@ -501,7 +544,7 @@ fun DeviceDashboard(
                     unit = "",
                     subtitle = scoreSub,
                     icon = Icons.Default.Nightlight,
-                    accentColor = ElectricViolet,
+                    accentColor = semantic.sleep,
                     onClick = onNavigateToSleep,
                     testTag = "home_sleep_card"
                 )
@@ -509,6 +552,7 @@ fun DeviceDashboard(
                 EmptyState(
                     message = "No sleep for last night · Wear overnight, then Sync",
                     icon = Icons.Default.Nightlight,
+                    onClick = onNavigateToSleep,
                     testTag = "home_sleep_empty"
                 )
             }
@@ -527,7 +571,7 @@ fun DeviceDashboard(
                     unit = "bpm",
                     subtitle = "Last measured $hrTime",
                     icon = Icons.Default.Favorite,
-                    accentColor = RosePulse,
+                    accentColor = semantic.heart,
                     onClick = onNavigateToHeart,
                     testTag = "home_heart_card"
                 )
@@ -535,6 +579,7 @@ fun DeviceDashboard(
                 EmptyState(
                     message = "No heart rate recorded yet",
                     icon = Icons.Default.Favorite,
+                    onClick = onNavigateToHeart,
                     testTag = "home_heart_empty"
                 )
             }
@@ -554,7 +599,7 @@ fun DeviceDashboard(
                     unit = "%",
                     subtitle = "Last measured $spo2Time",
                     icon = Icons.Default.Bloodtype,
-                    accentColor = CyberCyan,
+                    accentColor = semantic.accent,
                     onClick = onNavigateToActivity,
                     testTag = "home_spo2_card"
                 )
@@ -562,12 +607,38 @@ fun DeviceDashboard(
                 EmptyState(
                     message = "No SpO₂ recorded yet",
                     icon = Icons.Default.Bloodtype,
+                    onClick = onNavigateToActivity,
                     testTag = "home_spo2_empty"
                 )
             }
         }
 
-        item { Spacer(modifier = Modifier.height(24.dp)) }
+        // 7. Subtle general wellness disclaimer (Google Play Health Apps best practice)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "For general wellness only — not a medical device.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(Spacing.xl)) }
     }
 }
 
@@ -580,8 +651,9 @@ fun RingStatusPill(
     onSyncClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val semantic = MaterialTheme.semanticColors
     val isConnected = connectionState is ConnectionState.Ready || connectionState is ConnectionState.Connected
-    val isConnecting = connectionState is ConnectionState.Connecting || connectionState is ConnectionState.Scanning
+    val isConnecting = connectionState is ConnectionState.Connecting || connectionState is ConnectionState.Scanning || connectionState is ConnectionState.Initializing
     val trustedBattery = batteryPercentage?.takeIf { it in 1..100 }
 
     Card(
@@ -590,24 +662,25 @@ fun RingStatusPill(
             .testTag("home_status_pill"),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             // Status Indicator & Device info
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 when {
                     isSyncing -> {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
+                            modifier = Modifier.size(14.dp),
                             strokeWidth = 2.dp,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -616,13 +689,16 @@ fun RingStatusPill(
                                 text = "Syncing",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (trustedBattery != null) {
                                 Text(
                                     text = " • $trustedBattery%",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -632,34 +708,39 @@ fun RingStatusPill(
                             modifier = Modifier
                                 .size(10.dp)
                                 .clip(CircleShape)
-                                .background(NeonEmerald)
+                                .background(semantic.success)
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "Connected",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (trustedBattery != null) {
                                 Text(
                                     text = " • $trustedBattery%",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
                         }
                     }
                     isConnecting -> {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
+                            modifier = Modifier.size(14.dp),
                             strokeWidth = 2.dp,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Connecting...",
+                            text = if (connectionState is ConnectionState.Initializing) "Initializing..." else "Connecting...",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     else -> {
@@ -667,12 +748,14 @@ fun RingStatusPill(
                             modifier = Modifier
                                 .size(10.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF64748B))
+                                .background(semantic.neutralDot)
                         )
                         Text(
                             text = "Disconnected",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -685,14 +768,14 @@ fun RingStatusPill(
                         onClick = onSyncClick,
                         enabled = !isSyncing,
                         modifier = Modifier
-                            .height(36.dp)
+                            .height(40.dp)
                             .testTag("home_sync_cta"),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         if (isSyncing) {
                             CircularProgressIndicator(
@@ -709,7 +792,7 @@ fun RingStatusPill(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Sync,
-                                contentDescription = "Sync",
+                                contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -728,14 +811,14 @@ fun RingStatusPill(
                     Button(
                         onClick = onConnectClick,
                         modifier = Modifier
-                            .height(36.dp)
+                            .height(40.dp)
                             .testTag("home_connect_cta"),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = "Connect",
@@ -1578,6 +1661,8 @@ fun GalaxyRingTopBar(
     snapshot: RingHealthSnapshot,
     onScanClick: () -> Unit
 ) {
+    val semantic = MaterialTheme.semanticColors
+
     TopAppBar(
         title = {
             Row(
@@ -1585,15 +1670,15 @@ fun GalaxyRingTopBar(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(CyberCyan.copy(alpha = 0.2f)),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Bluetooth,
-                        contentDescription = "Bluetooth Ring",
-                        tint = CyberCyan,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1603,7 +1688,9 @@ fun GalaxyRingTopBar(
                         text = "Galaxy Ring",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = when (connectionState) {
@@ -1618,18 +1705,21 @@ fun GalaxyRingTopBar(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = when (connectionState) {
-                            is ConnectionState.Ready -> NeonEmerald
-                            is ConnectionState.Connected -> NeonEmerald
-                            is ConnectionState.Initializing, is ConnectionState.Syncing -> CyberCyan
-                            is ConnectionState.Error -> RosePulse
+                            is ConnectionState.Ready -> semantic.success
+                            is ConnectionState.Connected -> semantic.success
+                            is ConnectionState.Initializing, is ConnectionState.Syncing -> semantic.accent
+                            is ConnectionState.Error -> MaterialTheme.colorScheme.error
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         },
         actions = {
             val hasBattery = snapshot.battery.timestamp != 0L || snapshot.battery.level > 0
+            val isLowBattery = hasBattery && snapshot.battery.level <= 20 && !snapshot.battery.isCharging
             val batteryText = if (hasBattery) "${snapshot.battery.level}%" else "--%"
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1639,9 +1729,17 @@ fun GalaxyRingTopBar(
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Icon(
-                    imageVector = if (snapshot.battery.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryFull,
+                    imageVector = when {
+                        snapshot.battery.isCharging -> Icons.Default.BatteryChargingFull
+                        isLowBattery -> Icons.Default.BatteryAlert
+                        else -> Icons.Default.BatteryFull
+                    },
                     contentDescription = "Battery",
-                    tint = if (hasBattery && snapshot.battery.level > 20) NeonEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = when {
+                        isLowBattery -> semantic.warning
+                        hasBattery -> semantic.success
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -1659,7 +1757,7 @@ fun GalaxyRingTopBar(
                 Icon(
                     imageVector = Icons.Outlined.BluetoothSearching,
                     contentDescription = "Pair Ring",
-                    tint = CyberCyan
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         },
@@ -2469,28 +2567,47 @@ fun ScanDevicesSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(20.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = Spacing.xl, vertical = Spacing.lg)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Nearby Smart Rings",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Nearby Smart Rings",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (isScanning) "Scanning Bluetooth devices..." else "Tap your ring to connect",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (isScanning) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(12.dp)
+                        .size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
             } else {
                 IconButton(onClick = onRefresh) {
-                    Icon(imageVector = Icons.Default.Refresh, contentDescription = "Refresh", tint = CyberCyan)
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh scan",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(Spacing.lg))
 
         if (devices.isEmpty()) {
             Box(
@@ -2499,33 +2616,60 @@ fun ScanDevicesSheetContent(
                     .height(140.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = if (isScanning) "Searching for Galaxy Ring..." else "No devices found. Tap refresh to scan again.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.BluetoothSearching,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(32.dp)
+                    )
+                    Text(
+                        text = if (isScanning) "Searching for Galaxy Ring..." else "No devices found. Tap refresh to scan again.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         } else {
             LazyColumn(
                 modifier = Modifier.height(260.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 items(devices) { dev ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { onDeviceSelect(dev) },
                         shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .padding(Spacing.md),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Bluetooth,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
                                 val safeDisplayName = try {
                                     if (dev.name.contains("SR16", ignoreCase = true)) "Galaxy Ring"
                                     else dev.name.ifEmpty { dev.address }
@@ -2535,18 +2679,24 @@ fun ScanDevicesSheetContent(
                                 Text(
                                     text = safeDisplayName,
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = dev.address,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Text(
                                 text = "${dev.rssi} dBm",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }

@@ -63,6 +63,11 @@ import com.galaxy.ring.ui.theme.SectionHeader
 import com.galaxy.ring.ui.theme.ShapeMedium
 import com.galaxy.ring.ui.theme.ShapeSmall
 import com.galaxy.ring.ui.theme.Spacing
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
+import com.galaxy.ring.ui.theme.semanticColors
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -119,12 +124,12 @@ fun ActivityScreen(
                     .testTag("activity_date_card"),
                 shape = ShapeMedium,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                        .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -145,20 +150,25 @@ fun ActivityScreen(
                     }
 
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
                             contentDescription = null,
-                            tint = CyberCyan,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
+                        Spacer(modifier = Modifier.width(Spacing.sm))
                         Text(
                             text = friendlyDateStr,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -333,7 +343,7 @@ fun WorkoutEmptyState(
                 onClick = onSyncClick,
                 enabled = !isSyncing,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CyberCyan,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 shape = ShapeSmall,
@@ -361,12 +371,14 @@ fun WorkoutEmptyState(
 /**
  * Displays a real WorkoutSession with type, time range, distance, steps, and telemetry metrics.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutSessionCard(
     session: WorkoutSession,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val semantic = MaterialTheme.semanticColors
     val cardModifier = modifier
         .fillMaxWidth()
         .testTag("workout_session_card_${session.id}")
@@ -397,17 +409,17 @@ fun WorkoutSessionCard(
     val stepsStr = if (session.totalSteps > 0) NumberFormat.getIntegerInstance().format(session.totalSteps) + " steps" else null
 
     val (icon, tintColor) = when (session.sportTypeName.lowercase()) {
-        "run", "jog" -> Icons.Default.DirectionsRun to CyberCyan
-        "walk" -> Icons.Default.DirectionsWalk to ActivityGreen
-        "hike" -> Icons.Default.Hiking to AmberGlow
-        else -> Icons.Default.FitnessCenter to ElectricViolet
+        "run", "jog" -> Icons.Default.DirectionsRun to semantic.accent
+        "walk" -> Icons.Default.DirectionsWalk to semantic.success
+        "hike" -> Icons.Default.Hiking to semantic.warning
+        else -> Icons.Default.FitnessCenter to semantic.sleep
     }
 
     Card(
         modifier = cardModifier,
         shape = ShapeMedium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     ) {
         Column(
             modifier = Modifier
@@ -421,18 +433,19 @@ fun WorkoutSessionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = tintColor.copy(alpha = 0.15f),
+                        color = tintColor.copy(alpha = 0.14f),
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
-                                contentDescription = session.sportTypeName,
+                                contentDescription = null,
                                 tint = tintColor,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -443,19 +456,25 @@ fun WorkoutSessionCard(
                             text = session.sportTypeName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = timeRangeStr,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
+                Spacer(modifier = Modifier.width(Spacing.sm))
+
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                 ) {
                     Text(
                         text = durationStr,
@@ -470,9 +489,10 @@ fun WorkoutSessionCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Metrics row: Distance, Steps, Calories, Avg HR
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 // Distance
                 Column {

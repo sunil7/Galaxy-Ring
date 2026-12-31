@@ -6,9 +6,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -80,6 +84,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.galaxy.ring.GalaxyRingApp
@@ -98,6 +103,7 @@ import com.galaxy.ring.ui.theme.ElectricViolet
 import com.galaxy.ring.ui.theme.EmptyState
 import com.galaxy.ring.ui.theme.NeonEmerald
 import com.galaxy.ring.ui.theme.RosePulse
+import com.galaxy.ring.ui.theme.semanticColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -115,6 +121,7 @@ enum class SleepTimeRange(val label: String) {
     YEAR("Year")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SleepScreen(
     onSyncFromRing: () -> Unit = {},
@@ -247,8 +254,9 @@ fun SleepScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.SpaceAround
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SleepTimeRange.values().forEach { range ->
                         val isSelected = selectedRange == range
@@ -258,12 +266,14 @@ fun SleepScreen(
                             label = {
                                 Text(
                                     text = range.label,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = CyberCyan,
-                                selectedLabelColor = MaterialTheme.colorScheme.background
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                             )
                         )
                     }
@@ -306,7 +316,7 @@ fun SleepScreen(
                                 Icon(
                                     imageVector = Icons.Default.Nightlight,
                                     contentDescription = null,
-                                    tint = ElectricViolet,
+                                    tint = MaterialTheme.semanticColors.sleep,
                                     modifier = Modifier.size(36.dp)
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -317,9 +327,9 @@ fun SleepScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "0x0505 paged sleep query retrieves real nocturnal sleep history and stages from the ring.",
+                                    text = "Sync after wearing your ring overnight to load your sleep stages and recovery details.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -330,30 +340,37 @@ fun SleepScreen(
                                     enabled = !isSyncing,
                                     modifier = Modifier.testTag("sleep_sync_button"),
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    )
                                 ) {
                                     if (isSyncing) {
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(16.dp),
-                                            color = MaterialTheme.colorScheme.background,
+                                            color = MaterialTheme.colorScheme.onPrimary,
                                             strokeWidth = 2.dp
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(syncProgressText ?: "Syncing...", color = MaterialTheme.colorScheme.background, fontWeight = FontWeight.Bold)
+                                        Text(syncProgressText ?: "Syncing...", fontWeight = FontWeight.Bold)
                                     } else {
-                                        Icon(imageVector = Icons.Default.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(16.dp))
+                                        Icon(imageVector = Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Sync from ring", color = MaterialTheme.colorScheme.background, fontWeight = FontWeight.Bold)
+                                        Text("Sync from ring", fontWeight = FontWeight.Bold)
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                Spacer(modifier = Modifier.height(12.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Button(
                                         onClick = { showManualOverrideDialog = true },
                                         shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = ElectricViolet)
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.tertiary,
+                                            contentColor = MaterialTheme.colorScheme.onTertiary
+                                        )
                                     ) {
                                         Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -515,7 +532,8 @@ fun DayDateNavigationCard(
     onNextDay: () -> Unit,
     onManualOverride: () -> Unit
 ) {
-    val friendlyDate = SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.US).format(selectedCalendar.time)
+    val friendlyDate = SimpleDateFormat("EEE, MMM d, yyyy", Locale.US).format(selectedCalendar.time)
+    val semantic = MaterialTheme.semanticColors
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -525,7 +543,7 @@ fun DayDateNavigationCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -533,23 +551,29 @@ fun DayDateNavigationCard(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Day", tint = MaterialTheme.colorScheme.onSurface)
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
                     text = friendlyDate,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "Night Detail",
                     style = MaterialTheme.typography.labelSmall,
-                    color = ElectricViolet
+                    color = semantic.sleep
                 )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onManualOverride, modifier = Modifier.testTag("manual_sleep_override_btn")) {
-                    Icon(Icons.Default.Edit, contentDescription = "Manual Sleep Override", tint = CyberCyan)
+                    Icon(Icons.Default.Edit, contentDescription = "Log sleep manually", tint = MaterialTheme.colorScheme.primary)
                 }
                 IconButton(onClick = onNextDay) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Day", tint = MaterialTheme.colorScheme.onSurface)
@@ -573,7 +597,7 @@ fun HypnogramTimelineCard(
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
-                text = "Hypnogram Stage Architecture",
+                text = "Sleep Stages Timeline",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -583,7 +607,7 @@ fun HypnogramTimelineCard(
 
             if (segments.isEmpty()) {
                 Text(
-                    text = "No sleep stage detail from the ring (no synthetic stages) until the ring is re-synced.",
+                    text = "No sleep stage detail is available for this night yet. Sync from your ring to load stage breakdowns.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -994,7 +1018,7 @@ fun OvernightBreathingIndicatorsCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { showSymptomsToggles = !showSymptomsToggles }
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1002,11 +1026,11 @@ fun OvernightBreathingIndicatorsCard(
                     text = if (showSymptomsToggles) "Hide Self-Report Symptoms" else "Self-Report Symptoms Checklist",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = CyberCyan
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = if (showSymptomsToggles) "▲" else "▼",
-                    color = CyberCyan,
+                    color = MaterialTheme.colorScheme.primary,
                     fontSize = 12.sp
                 )
             }
@@ -1015,38 +1039,44 @@ fun OvernightBreathingIndicatorsCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp)
+                        .padding(top = 4.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleSnoring(!symptoms.loudSnoring) },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = symptoms.loudSnoring,
                             onCheckedChange = onToggleSnoring,
-                            colors = CheckboxDefaults.colors(checkedColor = CyberCyan)
+                            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                         )
                         Text("Loud or frequent snoring", style = MaterialTheme.typography.bodySmall)
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleSleepiness(!symptoms.daytimeSleepiness) },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = symptoms.daytimeSleepiness,
                             onCheckedChange = onToggleSleepiness,
-                            colors = CheckboxDefaults.colors(checkedColor = CyberCyan)
+                            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                         )
                         Text("Excessive daytime tiredness or sleepiness", style = MaterialTheme.typography.bodySmall)
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onTogglePauses(!symptoms.observedBreathingPauses) },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = symptoms.observedBreathingPauses,
                             onCheckedChange = onTogglePauses,
-                            colors = CheckboxDefaults.colors(checkedColor = CyberCyan)
+                            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                         )
                         Text("Observed pauses in breathing during sleep", style = MaterialTheme.typography.bodySmall)
                     }
@@ -1658,9 +1688,12 @@ fun ManualSleepOverrideDialog(
                     }
                     onSave(bedCal.timeInMillis, wakeCal.timeInMillis)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
-                Text("Save Override", color = MaterialTheme.colorScheme.background, fontWeight = FontWeight.Bold)
+                Text("Save Override", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -1674,6 +1707,8 @@ fun SleepTargetBanner(
     targetHours: Float,
     onEditTarget: () -> Unit
 ) {
+    val semantic = MaterialTheme.semanticColors
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -1686,18 +1721,21 @@ fun SleepTargetBanner(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(ElectricViolet.copy(alpha = 0.2f)),
+                        .background(semantic.sleep.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Bedtime,
                         contentDescription = null,
-                        tint = ElectricViolet,
+                        tint = semantic.sleep,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1725,10 +1763,10 @@ fun SleepTargetBanner(
                     imageVector = Icons.Default.Edit,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = CyberCyan
+                    tint = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Edit Target", color = CyberCyan, fontWeight = FontWeight.SemiBold)
+                Text("Edit Target", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -1832,16 +1870,17 @@ fun SleepCalendarView(
                                 else -> RosePulse
                             }
 
+                            val selectedBg = if (score != null) scoreColor.copy(alpha = 0.9f) else MaterialTheme.colorScheme.primary
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isSelected) scoreColor.copy(alpha = 0.9f) else scoreColor.copy(alpha = 0.2f)
+                                        if (isSelected) selectedBg else scoreColor.copy(alpha = 0.2f)
                                     )
                                     .border(
                                         width = if (isSelected) 2.dp else 0.dp,
-                                        color = if (isSelected) Color.White else Color.Transparent,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f) else Color.Transparent,
                                         shape = CircleShape
                                     )
                                     .clickable { onDaySelected(cellCal) },
@@ -1851,7 +1890,7 @@ fun SleepCalendarView(
                                     text = "$thisDay",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = if (isSelected || score != null) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.background else if (score != null) scoreColor else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else if (score != null) scoreColor else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             currentDay++
@@ -2207,9 +2246,12 @@ fun SetSleepTargetDialog(
         confirmButton = {
             Button(
                 onClick = { onConfirm(tempTarget) },
-                colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
-                Text("Save", color = MaterialTheme.colorScheme.background, fontWeight = FontWeight.Bold)
+                Text("Save", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

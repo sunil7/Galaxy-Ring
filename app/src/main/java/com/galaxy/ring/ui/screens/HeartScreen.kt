@@ -44,10 +44,9 @@ import com.galaxy.ring.data.MonitorMetric
 import com.galaxy.ring.data.MonitoringSettings
 import com.galaxy.ring.data.toMetricPoint
 import com.galaxy.ring.ui.applyMonitoringChange
-import com.galaxy.ring.ui.theme.CyberCyan
-import com.galaxy.ring.ui.theme.DarkCardBorder
-import com.galaxy.ring.ui.theme.DarkSurface
-import com.galaxy.ring.ui.theme.RosePulse
+import com.galaxy.ring.ui.theme.semanticColors
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -83,12 +82,13 @@ fun HeartScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -106,20 +106,25 @@ fun HeartScreen(
                     }
 
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
                             contentDescription = null,
-                            tint = CyberCyan,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
+                        Spacer(modifier = Modifier.size(8.dp))
                         Text(
                             text = friendlyDateStr,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -156,7 +161,8 @@ fun HeartScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
             ) {
                 MetricDetailPanel(
                     title = "Heart Rate",
@@ -190,7 +196,8 @@ fun HeartScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
             ) {
                 MetricDetailPanel(
                     title = "HRV",
@@ -228,6 +235,7 @@ fun HeartSummaryCard(
     hrvSamples: List<HrvEntity>,
     modifier: Modifier = Modifier
 ) {
+    val heartColor = MaterialTheme.semanticColors.heart
     val hasHr = hrSamples.isNotEmpty()
     val avgHr = if (hasHr) hrSamples.map { it.bpm }.average().roundToInt() else null
     val minHr = if (hasHr) hrSamples.minOf { it.bpm } else null
@@ -241,8 +249,8 @@ fun HeartSummaryCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        border = BorderStroke(1.dp, DarkCardBorder.copy(alpha = 0.6f))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     ) {
         Column(
             modifier = Modifier
@@ -260,14 +268,14 @@ fun HeartSummaryCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = RosePulse.copy(alpha = 0.15f),
-                        modifier = Modifier.size(28.dp)
+                        color = heartColor.copy(alpha = 0.14f),
+                        modifier = Modifier.size(30.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Favorite,
                                 contentDescription = null,
-                                tint = RosePulse,
+                                tint = heartColor,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
