@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.galaxy.ring.GalaxyRingApp
 import com.galaxy.ring.data.ConnectionState
 import com.galaxy.ring.data.MonitorConfig
@@ -83,6 +86,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onOpenHealthRationale: () -> Unit,
@@ -203,17 +207,18 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(Spacing.md))
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                     ) {
                         ScreenBrightness.values().forEach { brightness ->
                             val selected = selectedBrightness == brightness
                             val chipLabel = when (brightness) {
                                 ScreenBrightness.OFF -> "Off"
-                                ScreenBrightness.DIM -> "Dim (On)"
-                                ScreenBrightness.SOFT -> "Soft (On)"
-                                ScreenBrightness.STRONG -> "Strong (On)"
+                                ScreenBrightness.DIM -> "Dim"
+                                ScreenBrightness.SOFT -> "Soft"
+                                ScreenBrightness.STRONG -> "Strong"
                             }
                             FilterChip(
                                 selected = selected,
@@ -229,7 +234,15 @@ fun SettingsScreen(
                                         }
                                     }
                                 },
-                                label = { Text(chipLabel, style = MaterialTheme.typography.labelSmall) },
+                                label = {
+                                    Text(
+                                        text = chipLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                },
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("brightness_chip_${brightness.name.lowercase()}"),
@@ -879,11 +892,11 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(Spacing.sm))
 
-                    // Helpful FW Note for Sleep
+                    // Helpful Tip for Sleep
                     Text(
-                        text = "Tip: If sleep is empty after overnight wear, open official RWFit once after a night, then sync here (some ring firmware only exposes sleep cache after vendor app handshake).",
+                        text = "Tip: If sleep is empty after wearing the ring overnight, keep the ring connected for a few moments and tap Sync again.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+                        color = MaterialTheme.colorScheme.primary
                     )
 
                     Spacer(modifier = Modifier.height(Spacing.md))
@@ -909,6 +922,35 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+                }
+            }
+        }
+
+        // Wellness Disclaimer & Privacy Notice (Google Play Health Apps compliance)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = ShapeMedium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+            ) {
+                Column(modifier = Modifier.padding(Spacing.lg)) {
+                    SectionHeader(
+                        title = "Privacy & Wellness Notice",
+                        subtitle = "How your data is handled"
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.sm))
+                    Text(
+                        text = "Your biometric readings are stored locally on this device and synced only to Android Health Connect when you grant permission. You can revoke permissions at any time in Android settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.sm))
+                    Text(
+                        text = "Not a medical device: Metrics and insights are intended for general wellness and fitness purposes only, and are not intended to diagnose, treat, cure, or prevent any disease.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -973,7 +1015,7 @@ fun SettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Galaxy Ring Companion v1.0",
+                        text = "Galaxy Ring Companion v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -992,6 +1034,7 @@ fun SettingsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HealthMonitoringMetricRow(
     metric: MonitorMetric,
@@ -1032,9 +1075,10 @@ private fun HealthMonitoringMetricRow(
 
         if (config.enabled) {
             Spacer(modifier = Modifier.height(Spacing.sm))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 MonitoringSchedule.INTERVAL_OPTIONS_MIN.forEach { minutes ->
                     val selected = config.intervalMin == minutes
@@ -1042,7 +1086,15 @@ private fun HealthMonitoringMetricRow(
                     FilterChip(
                         selected = selected,
                         onClick = { onIntervalChange(minutes) },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                        label = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("interval_chip_${metric.prefKey}_$minutes"),

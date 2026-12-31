@@ -70,9 +70,6 @@ import com.galaxy.ring.data.WorkoutSession
 import com.galaxy.ring.ui.theme.ActivityGreen
 import com.galaxy.ring.ui.theme.AmberGlow
 import com.galaxy.ring.ui.theme.CyberCyan
-import com.galaxy.ring.ui.theme.DarkCardBorder
-import com.galaxy.ring.ui.theme.DarkSurface
-import com.galaxy.ring.ui.theme.DarkSurfaceVariant
 import com.galaxy.ring.ui.theme.ElectricViolet
 import com.galaxy.ring.ui.theme.HrvTeal
 import com.galaxy.ring.ui.theme.RosePulse
@@ -311,8 +308,8 @@ fun WorkoutSummaryCard(
             .fillMaxWidth()
             .testTag("workout_summary_card"),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        border = BorderStroke(1.dp, DarkCardBorder)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     ) {
         Column(
             modifier = Modifier
@@ -360,7 +357,7 @@ fun WorkoutSummaryCard(
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = DarkSurfaceVariant
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Text(
                         text = WorkoutFormatter.formatDuration(session.durationSeconds),
@@ -459,7 +456,7 @@ fun WorkoutSummaryCard(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceVariant.copy(alpha = 0.5f))
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 ) {
                     Row(
                         modifier = Modifier
@@ -630,7 +627,7 @@ fun WorkoutPhaseListCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isEven) DarkSurfaceVariant.copy(alpha = 0.3f) else Color.Transparent)
+                            .background(if (isEven) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f) else Color.Transparent)
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically

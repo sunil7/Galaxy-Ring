@@ -76,6 +76,8 @@ import com.galaxy.ring.data.StressEntity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Surface
 import com.galaxy.ring.ui.components.EmptyState
 import com.galaxy.ring.ui.theme.CyberCyan
 import com.galaxy.ring.ui.theme.ElectricViolet
@@ -84,6 +86,7 @@ import com.galaxy.ring.ui.theme.RosePulse
 import com.galaxy.ring.ui.theme.ShapeMedium
 import com.galaxy.ring.ui.theme.ShapeSmall
 import com.galaxy.ring.ui.theme.Spacing
+import com.galaxy.ring.ui.theme.semanticColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -141,13 +144,18 @@ fun HistoryScreen(
 
     Log.d(TAG, "Displaying history for $selectedDateStr: HR=${dayHrSamples.size}, SpO2=${daySpo2Samples.size}, HRV=${dayHrvSamples.size}, Stress=${dayStressSamples.size}")
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("history_screen")
-            .padding(horizontal = Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .testTag("history_screen")
+                .padding(horizontal = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+        ) {
         item { Spacer(modifier = Modifier.height(Spacing.sm)) }
 
         if (onNavigateBack != null) {
@@ -232,23 +240,25 @@ fun HistoryScreen(
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("history_sync_button"),
                     shape = ShapeSmall,
-                    colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     if (isSyncing) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
-                            color = Color(0xFF0F172A),
+                            color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Sync,
                             contentDescription = null,
-                            tint = Color(0xFF0F172A),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(Spacing.xs))
-                        Text("Sync", color = Color(0xFF0F172A), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                        Text("Sync", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -299,6 +309,7 @@ fun HistoryScreen(
         }
 
         item { Spacer(modifier = Modifier.height(32.dp)) }
+        }
     }
 }
 
@@ -659,13 +670,21 @@ fun Day24hLineChart(
     val totalDayMillis = 24 * 60 * 60 * 1000L
     val maxGapMillis = (scheduleIntervalMinutes * 2 * 60 * 1000L).coerceAtLeast(40 * 60 * 1000L)
 
+    val chartBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    val nightBand = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+    val afternoonBand = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f)
+    val gridLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val guideLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
+    val slotTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+    val dotHoleColor = MaterialTheme.colorScheme.surface
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(180.dp)
                 .clip(ShapeSmall)
-                .background(Color(0xFF0F172A))
+                .background(chartBg)
         ) {
             Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
                 val chartW = size.width
@@ -677,13 +696,13 @@ fun Day24hLineChart(
 
                 // Night band shading
                 drawRect(
-                    color = Color(0xFF1E1B4B).copy(alpha = 0.5f),
+                    color = nightBand,
                     topLeft = Offset(0f, 0f),
                     size = androidx.compose.ui.geometry.Size(qW, chartH)
                 )
                 // Afternoon subtle tint
                 drawRect(
-                    color = Color(0xFF1E293B).copy(alpha = 0.3f),
+                    color = afternoonBand,
                     topLeft = Offset(qW * 2, 0f),
                     size = androidx.compose.ui.geometry.Size(qW, chartH)
                 )
@@ -693,7 +712,7 @@ fun Day24hLineChart(
                     val normY = 1f - ((gVal - minValue) / (maxValue - minValue)).coerceIn(0f, 1f)
                     val y = normY * chartH
                     drawLine(
-                        color = Color.White.copy(alpha = 0.08f),
+                        color = guideLineColor,
                         start = Offset(0f, y),
                         end = Offset(chartW, y),
                         strokeWidth = 1.dp.toPx(),
@@ -705,7 +724,7 @@ fun Day24hLineChart(
                 for (i in 0..4) {
                     val x = i * qW
                     drawLine(
-                        color = Color.White.copy(alpha = 0.12f),
+                        color = gridLineColor,
                         start = Offset(x, 0f),
                         end = Offset(x, chartH),
                         strokeWidth = 1.dp.toPx()
@@ -718,7 +737,7 @@ fun Day24hLineChart(
                     val slotProgress = s.toFloat() / slotCount.toFloat()
                     val sx = slotProgress * chartW
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.15f),
+                        color = slotTickColor,
                         radius = 1.2.dp.toPx(),
                         center = Offset(sx, chartH - 2.dp.toPx())
                     )
@@ -744,7 +763,7 @@ fun Day24hLineChart(
                         if (gap > maxGapMillis) {
                             // Large gap detected (> 2x scheduleInterval) -> draw dashed warning line & marker
                             drawLine(
-                                color = Color(0xFFF59E0B).copy(alpha = 0.4f),
+                                color = Color(0xFFF59E0B).copy(alpha = 0.5f),
                                 start = p1,
                                 end = p2,
                                 strokeWidth = 1.5.dp.toPx(),
@@ -773,7 +792,7 @@ fun Day24hLineChart(
                     // Draw sample dots (and threshold markers when requested)
                     points.forEachIndexed { idx, pt ->
                         drawCircle(
-                            color = Color(0xFF0F172A),
+                            color = dotHoleColor,
                             radius = 4.5.dp.toPx(),
                             center = pt
                         )
@@ -1045,11 +1064,11 @@ fun CalendarMonthView(
                                     .clip(CircleShape)
                                     .testTag("history_day_cell_$dateStr")
                                     .background(
-                                        if (isSelected) CyberCyan else Color.Transparent
+                                        if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
                                     )
                                     .border(
                                         width = if (isSelected) 0.dp else 1.dp,
-                                        color = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant,
+                                        color = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                                         shape = CircleShape
                                     )
                                     .clickable { onDaySelected(cellCal) },
@@ -1060,7 +1079,7 @@ fun CalendarMonthView(
                                         text = "$thisDay",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                     )
                                     // Dots indicator
                                     if (hasSteps || hasSleep) {
@@ -1073,7 +1092,7 @@ fun CalendarMonthView(
                                                     modifier = Modifier
                                                         .size(4.dp)
                                                         .clip(CircleShape)
-                                                        .background(if (isSelected) Color(0xFF0F172A) else NeonEmerald)
+                                                        .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.semanticColors.success)
                                                 )
                                             }
                                             if (hasSleep) {
@@ -1082,7 +1101,7 @@ fun CalendarMonthView(
                                                     modifier = Modifier
                                                         .size(4.dp)
                                                         .clip(CircleShape)
-                                                        .background(if (isSelected) Color(0xFF0F172A) else ElectricViolet)
+                                                        .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.semanticColors.sleep)
                                                 )
                                             }
                                         }
